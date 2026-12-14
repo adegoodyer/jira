@@ -1,0 +1,45 @@
+version: "3"
+
+vars:
+  VERSION:
+    sh: git describe --tags --always --dirty 2>/dev/null || echo dev
+
+tasks:
+  default:
+    silent: true
+    cmds:
+      - "{{.TASK_EXE}} --list"
+
+  build:
+    desc: Build bin/jira
+    cmds:
+      - go build -ldflags "-X main.version={{.VERSION}}" -o bin/jira .
+
+  install:
+    desc: Install jira to ~/go/bin
+    cmds:
+      - go install -ldflags "-X main.version={{.VERSION}}" .
+
+  test:
+    desc: Run the tests
+    cmds:
+      - go test -race ./...
+
+  lint:
+    desc: Check formatting, go vet and golangci-lint
+    cmds:
+      - test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - go vet ./...
+      - go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run
+
+  vuln:
+    desc: Look for known vulnerabilities the code can reach
+    cmds:
+      - go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  check:
+    desc: Everything CI runs - before committing
+    cmds:
+      - task: lint
+      - task: test
+      - task: vuln

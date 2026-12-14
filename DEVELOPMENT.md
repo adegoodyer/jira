@@ -1,0 +1,50 @@
+# Developing jira
+
+- [Layout](#layout)
+- [Tasks](#tasks)
+- [Testing](#testing)
+- [Rules](#rules)
+- [Releasing](#releasing)
+
+## Layout
+```
+main.go              terminal, signals, version -> internal/cli
+internal/
+  cli/               the commands. site.go picks the site, project and issue
+  jira/              API client, and the types --json prints
+  adf/               Jira's text format -> Markdown
+  config/            sites and defaults; tokens in the keyring
+  gitrepo/           branch, and settings in the repository's git config
+  term/              colour, tables, ages, cleaning text from Jira
+  jiratest/          fake Jira for the tests
+```
+
+- what's planned and why: [docs/design.md](docs/design.md)
+- API reference: [platform](https://developer.atlassian.com/cloud/jira/platform/rest/v3/) and [software](https://developer.atlassian.com/cloud/jira/software/rest/) (boards, sprints). Each endpoint lists its scopes
+
+## Tasks
+```sh
+task check     # everything CI runs - before committing
+task build     # bin/jira
+task install   # ~/go/bin/jira
+```
+
+## Testing
+- write the test first. Each runs a whole command against the fake Jira: `newEnv(t, acme()).login("acme").ok("issue", "list")`
+- the fake refuses wrong scopes, the wrong address for a token, and requests it doesn't know. Make it behave like the real thing, not like the code
+- no real Jira in tests or CI. Try changes by hand on a personal site, never a work one
+- `JIRA_CONFIG_DIR=$(mktemp -d)` keeps a trial away from your own logins
+
+## Rules
+- **Tokens with scopes only work through `api.atlassian.com`**, and ones without only on the site's own address. `jira.Connect` finds out which
+- **Pass the scope to every request**, so an error can name the one that's missing
+- **A search that finds nothing may be a mistake**: for a field or value that doesn't exist, Jira answers with no issues and no error. `Search` then asks `jql/parse`
+- **"scope does not match" can also mean the address is wrong**: the gateway says the same for an endpoint that doesn't exist
+- **Clean text from Jira** (`term.Clean`, `term.Line`) before printing it
+- **`--json` names don't change** between releases; adding is fine
+- **Messages go to standard error**, results to standard output
+- every user-visible change gets a line under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md)
+
+## Releasing
+1. rename `[Unreleased]` in the changelog to the version, such as `## [0.1.0] - 2026-12-31`, and start a new one above it
+2. merge, then tag `v0.1.0` and push the tag. The workflow builds it, with that section as the notes

@@ -1,0 +1,36 @@
+# Design
+
+- [What It Is](#what-it-is)
+- [Decisions](#decisions)
+- [Roadmap](#roadmap)
+
+## What It Is
+- a full Jira Cloud client for people at a terminal: quick, readable, scriptable, open source
+- Jira only. Nothing is shared with other tools but text, such as a branch name
+
+## Decisions
+| Decision | Why |
+| --- | --- |
+| Jira Cloud only | Data Center has different logins, API and text format |
+| `jira <thing> <action>`, with the same verbs throughout | guessable. `status`, `auth`, `api` and `completion` are the exceptions |
+| "issue", not "work item" | it's what people say |
+| API tokens, not OAuth | Atlassian's OAuth needs a client secret, which an open source program can't keep |
+| The issue key picks the site; no switch command | a switch in one terminal would change every other |
+| Plain output, no full-screen mode | it works in pipes and scripts; others do full-screen already |
+| `--json` has its own format | Jira's is deeply nested, with names like `customfield_10021`. `jira api` will give the original |
+| Markdown in and out | nobody writes Atlassian Document Format by hand. An edit that would lose something stops unless forced |
+| You name the status you want, not the transition | and it never goes through others to get there, as that can notify people |
+| Risky changes ask first | `--yes` skips it, and scripts need it. Deleting a project or field means typing its name |
+| Workflows are edited as files | export, diff, validate, apply: there's too much in one for flags |
+
+## Roadmap
+1. **Issues**
+   - ✅ `auth`, `config`, `issue list`, `issue view`
+   - `issue create`, `edit`, `assign`, `move`, `comment`
+   - `issue branch-name`, and `issue start`: assign to you, move to in progress, then run your branch command (`git switch -c {branch}` by default)
+   - `status`: what needs you today, on every site
+   - `api`
+2. **Planning:** sprints, boards, epics, sub-tasks, links, attachments, watchers, time logging, clone, delete
+3. **Projects and fields**
+4. **Workflows, screens and schemes**
+5. **1.0**, once those are solid. Homebrew before it
