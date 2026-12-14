@@ -12,7 +12,7 @@ main.go              terminal, signals, version -> internal/cli
 internal/
   cli/               the commands. site.go picks the site, project and issue
   jira/              API client, and the types --json prints
-  adf/               Jira's text format -> Markdown
+  adf/               Jira's text format <-> Markdown. Edit keeps the blocks that didn't change
   config/            sites and defaults; tokens in the keyring
   gitrepo/           branch, and settings in the repository's git config
   term/              colour, tables, ages, cleaning text from Jira
@@ -30,6 +30,7 @@ task install   # ~/go/bin/jira
 ```
 
 ## Testing
+- `go test ./internal/adf -fuzz FuzzPlainText` after changing how text is escaped: any text has to survive being shown and put back
 - write the test first. Each runs a whole command against the fake Jira: `newEnv(t, acme()).login("acme").ok("issue", "list")`
 - the fake refuses wrong scopes, the wrong address for a token, and requests it doesn't know. Make it behave like the real thing, not like the code
 - no real Jira in tests or CI. Try changes by hand on a personal site, never a work one
@@ -40,6 +41,10 @@ task install   # ~/go/bin/jira
 - **Pass the scope to every request**, so an error can name the one that's missing
 - **A search that finds nothing may be a mistake**: for a field or value that doesn't exist, Jira answers with no issues and no error. `Search` then asks `jql/parse`
 - **"scope does not match" can also mean the address is wrong**: the gateway says the same for an endpoint that doesn't exist
+- **Only repeat a change after a 429**: after anything else it may have been made
+- **Don't lose what someone typed**: if text from the editor can't be used, `keep` saves it and says where
+- **An editor can return before the file is saved**, as `code` does. `waitOption` has the option each one needs; for others it asks
+- **Ask Jira what fields there are** (`CreateFields`, `EditFields`): a team-managed project may have no priority, and a company-managed one no story points
 - **Clean text from Jira** (`term.Clean`, `term.Line`) before printing it
 - **`--json` names don't change** between releases; adding is fine
 - **Messages go to standard error**, results to standard output

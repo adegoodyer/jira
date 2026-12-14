@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,7 +16,8 @@ import (
 )
 
 func (a *App) issueCmd() *cobra.Command {
-	return group("issue", "Work with issues", a.issueListCmd(), a.issueViewCmd())
+	return group("issue", "Work with issues", a.issueListCmd(), a.issueViewCmd(), a.issueCreateCmd(),
+		a.issueEditCmd(), a.issueAssignCmd(), a.issueMoveCmd(), a.issueCommentCmd())
 }
 
 type listOptions struct {
@@ -212,12 +212,16 @@ func quoteAll(list []string) string {
 	return strings.Join(out, ", ")
 }
 
-// findUser needs exactly one match, or one whose name or email is exactly what was asked for.
 func findUser(ctx context.Context, c *jira.Client, query string) (jira.User, error) {
 	found, err := c.FindUsers(ctx, query)
 	if err != nil {
 		return jira.User{}, err
 	}
+	return pickUser(found, query, c.Host)
+}
+
+// pickUser needs exactly one match, or one whose name or email is exactly what was asked for.
+func pickUser(found []jira.User, query, host string) (jira.User, error) {
 	var exact []jira.User
 	for _, u := range found {
 		if strings.EqualFold(u.Name, query) || strings.EqualFold(u.Email, query) {
@@ -229,7 +233,7 @@ func findUser(ctx context.Context, c *jira.Client, query string) (jira.User, err
 	}
 	switch len(found) {
 	case 0:
-		return jira.User{}, errorf("nobody matches %q on %s", query, c.Host)
+		return jira.User{}, errorf("nobody matches %q on %s", query, host)
 	case 1:
 		return found[0], nil
 	}
@@ -292,11 +296,8 @@ func (a *App) issueView(ctx context.Context, arg string, web, allComments bool, 
 		comments = -1
 	}
 	d, err := c.Issue(ctx, key, comments)
-	if jira.IsStatus(err, http.StatusNotFound) {
-		return errorf("there's no %s on %s, or you aren't allowed to see it", key, c.Host)
-	}
 	if err != nil {
-		return err
+		return missing(err, c, key)
 	}
 	if j.on() {
 		return a.printJSON(ctx, j, d)

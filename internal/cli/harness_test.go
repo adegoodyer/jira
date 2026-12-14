@@ -27,7 +27,9 @@ type env struct {
 	answers []string
 	asked   []string
 	opened  []string
-	dir     string
+	// edit stands in for the editor: it gets the file's text and returns what's saved.
+	edit func(string) string
+	dir  string
 }
 
 type result struct {
@@ -67,6 +69,13 @@ func newEnv(t *testing.T, sites ...*jiratest.Site) *env {
 		Now: func() time.Time { return now }, Getenv: func(k string) string { return e.vars[k] },
 		Dir: work, Transport: e.jira, Keyring: e.keyring, Width: 100, Version: "test", NoColor: true,
 		OpenURL: func(u string) error { e.opened = append(e.opened, u); return nil },
+		Edit: func(_ context.Context, s string) (string, error) {
+			if e.edit == nil {
+				return "", errors.New("unexpected editor")
+			}
+			return e.edit(s), nil
+		},
+		TempDir: dir,
 	}
 	return e
 }

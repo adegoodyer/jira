@@ -38,6 +38,8 @@ type Error struct {
 	Host     string
 	Status   int
 	Messages []string
+	// Fields has what's wrong with each field, by ID.
+	Fields map[string]string
 	// Scope is the one the token is missing, if that's the reason.
 	Scope string
 }
@@ -48,8 +50,13 @@ func (e *Error) Error() string {
 		return fmt.Sprintf("the token for %s is missing the scope %s", e.Host, e.Scope)
 	case e.Status == http.StatusTooManyRequests:
 		return e.Host + " is getting too many requests; try again in a minute"
-	case len(e.Messages) > 0:
-		return strings.Join(e.Messages, "\n")
+	}
+	lines := slices.Clone(e.Messages)
+	for _, id := range slices.Sorted(maps.Keys(e.Fields)) {
+		lines = append(lines, id+": "+e.Fields[id])
+	}
+	if len(lines) > 0 {
+		return strings.Join(lines, "\n")
 	}
 	return fmt.Sprintf("%s answered %d %s", e.Host, e.Status, http.StatusText(e.Status))
 }
@@ -98,22 +105,44 @@ func (c *Client) cloudID(ctx context.Context) (string, error) {
 }
 
 func (c *Client) get(ctx context.Context, scope, path string, query url.Values, out any) error {
-	return c.read(ctx, http.MethodGet, scope, path, query, nil, out)
+	return c.send(ctx, request{method: http.MethodGet, scope: scope, path: path, query: query, out: out})
 }
 
-// read makes a request that changes nothing, so it's safe to repeat, and decodes the
-// answer into out. scope is what a token needs for it, for the error when it doesn't have it.
-func (c *Client) read(ctx context.Context, method, scope, path string, query url.Values, body []byte, out any) error {
+// change makes a request that changes something.
+func (c *Client) change(ctx context.Context, method, path string, body, out any) error {
+	return c.send(ctx, request{method: method, scope: "write:jira-work", path: path, body: body, out: out, changes: true})
+}
+
+type request struct {
+	method, path string
+	// scope is what a token needs for it, for the error when it doesn't have it.
+	scope string
+	query url.Values
+	body  any
+	// out is what the answer is decoded into, if anything.
+	out any
+	// changes means it isn't safe to repeat unless Jira says it did nothing.
+	changes bool
+}
+
+func (c *Client) send(ctx context.Context, r request) error {
+	var body []byte
+	if r.body != nil {
+		var err error
+		if body, err = json.Marshal(r.body); err != nil {
+			return err
+		}
+	}
 	u := "https://" + c.Host
 	if c.Gateway {
 		u = gateway + url.PathEscape(c.CloudID)
 	}
-	u += "/rest/api/3/" + path
-	if len(query) > 0 {
-		u += "?" + query.Encode()
+	u += "/rest/api/3/" + r.path
+	if len(r.query) > 0 {
+		u += "?" + r.query.Encode()
 	}
 	for attempt := 0; ; attempt++ {
-		req, err := http.NewRequestWithContext(ctx, method, u, bytes.NewReader(body))
+		req, err := http.NewRequestWithContext(ctx, r.method, u, bytes.NewReader(body))
 		if err != nil {
 			return err
 		}
@@ -125,20 +154,23 @@ func (c *Client) read(ctx context.Context, method, scope, path string, query url
 		req.Header.Set("User-Agent", c.UserAgent)
 		resp, err := c.HTTP.Do(req)
 		if err != nil {
-			return err
+			return r.unsure(err)
 		}
 		answer, err := io.ReadAll(resp.Body)
 		_ = resp.Body.Close()
 		if err != nil {
-			return err
+			return r.unsure(err)
 		}
-		if resp.StatusCode == http.StatusOK {
-			if err := json.Unmarshal(answer, out); err != nil {
+		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+			if r.out == nil {
+				return nil
+			}
+			if err := json.Unmarshal(answer, r.out); err != nil {
 				return fmt.Errorf("unexpected answer from %s: %w", c.Host, err)
 			}
 			return nil
 		}
-		if wait, ok := retryAfter(resp, attempt); ok {
+		if wait, ok := retryAfter(resp, attempt); ok && (!r.changes || resp.StatusCode == http.StatusTooManyRequests) {
 			select {
 			case <-ctx.Done():
 				return ctx.Err()
@@ -146,8 +178,16 @@ func (c *Client) read(ctx context.Context, method, scope, path string, query url
 				continue
 			}
 		}
-		return c.failure(resp.StatusCode, answer, scope)
+		return c.failure(resp.StatusCode, answer, r.scope)
 	}
+}
+
+// unsure is for a connection that failed, when there's no telling how far it got.
+func (r request) unsure(err error) error {
+	if !r.changes {
+		return err
+	}
+	return fmt.Errorf("%w\nThe change may have been made anyway, so check before trying again", err)
 }
 
 // retryAfter says how long to wait before asking again, if that's worth doing.
@@ -170,11 +210,8 @@ func (c *Client) failure(status int, body []byte, scope string) error {
 		Errors        map[string]string
 	}
 	_ = json.Unmarshal(body, &in) // error pages aren't always JSON; the status is enough then
-	e := &Error{Host: c.Host, Status: status, Messages: in.ErrorMessages}
-	for _, field := range slices.Sorted(maps.Keys(in.Errors)) {
-		e.Messages = append(e.Messages, field+": "+in.Errors[field])
-	}
-	if len(e.Messages) == 0 && in.Message != "" {
+	e := &Error{Host: c.Host, Status: status, Messages: in.ErrorMessages, Fields: in.Errors}
+	if len(e.Messages)+len(e.Fields) == 0 && in.Message != "" {
 		e.Messages = []string{in.Message}
 	}
 	if status == http.StatusUnauthorized && strings.Contains(in.Message, "scope does not match") {
@@ -207,8 +244,23 @@ func (c *Client) Myself(ctx context.Context) (User, error) {
 
 // FindUsers returns the active people whose name or email matches.
 func (c *Client) FindUsers(ctx context.Context, query string) ([]User, error) {
+	return c.users(ctx, "user/search", url.Values{"query": {query}})
+}
+
+// Assignable is FindUsers for people an issue can be assigned to: key is the issue's,
+// or the project's for one that doesn't exist yet.
+func (c *Client) Assignable(ctx context.Context, key, query string) ([]User, error) {
+	q := url.Values{"query": {query}, "project": {key}}
+	if strings.Contains(key, "-") {
+		q = url.Values{"query": {query}, "issueKey": {key}}
+	}
+	return c.users(ctx, "user/assignable/search", q)
+}
+
+func (c *Client) users(ctx context.Context, path string, q url.Values) ([]User, error) {
+	q.Set("maxResults", "50")
 	var in []apiUser
-	if err := c.get(ctx, "read:jira-user", "user/search", url.Values{"query": {query}, "maxResults": {"50"}}, &in); err != nil {
+	if err := c.get(ctx, "read:jira-user", path, q, &in); err != nil {
 		return nil, err
 	}
 	var out []User

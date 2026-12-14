@@ -1,27 +1,29 @@
-// Package adf turns the Atlassian Document Format, which Jira keeps descriptions
-// and comments in, into Markdown.
+// Package adf converts between Markdown and the Atlassian Document Format, which Jira
+// keeps descriptions and comments in.
 package adf
 
 import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 type node struct {
 	Type    string         `json:"type"`
-	Text    string         `json:"text"`
-	Attrs   map[string]any `json:"attrs"`
-	Marks   []mark         `json:"marks"`
-	Content []node         `json:"content"`
+	Text    string         `json:"text,omitempty"`
+	Attrs   map[string]any `json:"attrs,omitempty"`
+	Marks   []mark         `json:"marks,omitempty"`
+	Content []node         `json:"content,omitempty"`
 }
 
 type mark struct {
 	Type  string         `json:"type"`
-	Attrs map[string]any `json:"attrs"`
+	Attrs map[string]any `json:"attrs,omitempty"`
 }
 
 // Markdown converts a document. Nodes it doesn't know keep their text, and ones
@@ -36,6 +38,8 @@ func Markdown(doc []byte) (string, error) {
 
 func (n node) attr(name string) string {
 	switch v := n.Attrs[name].(type) {
+	case int:
+		return strconv.Itoa(v)
 	case string:
 		return v
 	case float64:
@@ -79,7 +83,9 @@ func block(n node) string {
 		return paragraph(n.Content)
 	case "heading":
 		level, _ := strconv.Atoi(n.attr("level"))
-		return strings.Repeat("#", min(max(level, 1), 6)) + " " + inline(n.Content)
+		title := strings.TrimSpace(strings.ReplaceAll(inline(n.Content), "\n", " "))
+		title = headingEnd.ReplaceAllString(title, `$1\$2`) // a heading can be closed with more of them
+		return strings.TrimSpace(strings.Repeat("#", min(max(level, 1), 6)) + " " + title)
 	case "rule":
 		return "---"
 	case "codeBlock":
@@ -91,7 +97,11 @@ func block(n node) string {
 		if kind == "" {
 			kind = "note"
 		}
-		return quote("**" + strings.ToUpper(kind[:1]) + kind[1:] + ":** " + blocks(n.Content))
+		title := "**" + strings.ToUpper(kind[:1]) + kind[1:] + ":**"
+		if len(n.Content) > 0 && n.Content[0].Type != "paragraph" {
+			return quote(title + "\n\n" + blocks(n.Content))
+		}
+		return quote(title + " " + blocks(n.Content))
 	case "bulletList":
 		return list(n.Content, func(int, node) string { return "- " })
 	case "orderedList":
@@ -170,11 +180,38 @@ func list(items []node, marker func(int, node) string) string {
 		}
 		m := marker(count, item)
 		count++
-		body := strings.ReplaceAll(blocks(item.Content), "\n\n", "\n")
+		body := itemBody(item.Content)
 		pad := strings.Repeat(" ", len(strings.TrimSuffix(strings.TrimSuffix(m, "[x] "), "[ ] ")))
-		lines = append(lines, m+strings.TrimPrefix(indent(body, pad), pad))
+		lines = append(lines, strings.TrimRight(m+strings.TrimPrefix(indent(body, pad), pad), " "))
 	}
 	return strings.Join(lines, "\n")
+}
+
+// itemBody is the inside of a list item, kept close together where Markdown allows.
+func itemBody(content []node) string {
+	if len(content) == 0 || isInline(content[0]) {
+		return blocks(content)
+	}
+	var b strings.Builder
+	prev := ""
+	for _, n := range content {
+		s := block(n)
+		if s == "" {
+			continue
+		}
+		if b.Len() > 0 {
+			b.WriteString("\n")
+			// Only these can follow a paragraph with no blank line between.
+			close := n.Type == "bulletList" || n.Type == "taskList" || n.Type == "codeBlock" ||
+				n.Type == "orderedList" && (n.attr("order") == "" || n.attr("order") == "1")
+			if prev != "paragraph" || !close {
+				b.WriteString("\n")
+			}
+		}
+		b.WriteString(s)
+		prev = n.Type
+	}
+	return b.String()
 }
 
 func indent(s, pad string) string {
@@ -204,118 +241,225 @@ func table(n node) string {
 	return strings.Join(lines, "\n")
 }
 
-var lineStart = regexp.MustCompile(`(?m)^(\s*)(#{1,6}\s|[-+>]\s|-{3,}$)`)
-var numberStart = regexp.MustCompile(`(?m)^(\s*\d+)([.)]\s)`)
+var (
+	headingEnd = regexp.MustCompile(`(^|\s)(#+)$`)
+	// What starts a line and would make it something other than text: a heading, list
+	// or quote, a checkbox, or the line under a heading or a table's first row.
+	lineStart   = regexp.MustCompile(`(?m)^(#{1,6}(?:\s|$)|[-+](?:\s|$)|>|\[[ xX]\](?:\s|$)|=+$|[-:|][-:| ]*$)`)
+	numberStart = regexp.MustCompile(`(?m)^(\d+)([.)](?:\s|$))`)
+)
 
 func paragraph(nodes []node) string {
-	s := strings.TrimSpace(inline(nodes))
-	if len(nodes) == 0 || nodes[0].Type != "text" {
-		return s
+	lines := strings.Split(strings.TrimSpace(inline(nodes)), "\n")
+	for i := range lines {
+		lines[i] = strings.TrimSpace(lines[i])
 	}
-	s = lineStart.ReplaceAllString(s, `$1\$2`)
+	s := strings.Join(slices.DeleteFunc(lines, func(l string) bool { return l == "" }), "\n")
+	s = lineStart.ReplaceAllString(s, `\$1`)
 	return numberStart.ReplaceAllString(s, `$1\$2`)
 }
 
+// inline writes text with its marks. Neighbours that share a mark go inside one pair of markers.
 func inline(nodes []node) string {
 	var b strings.Builder
-	for _, n := range nodes {
-		switch n.Type {
-		case "text":
-			b.WriteString(marked(n))
-		case "hardBreak":
-			b.WriteString("\n")
-		case "mention":
-			name := n.attr("text")
-			if name == "" {
-				name = n.attr("id")
-			}
-			b.WriteString("@" + strings.TrimPrefix(name, "@"))
-		case "emoji":
-			if t := n.attr("text"); t != "" {
-				b.WriteString(t)
-			} else {
-				b.WriteString(n.attr("shortName"))
-			}
-		case "status":
-			b.WriteString("[" + n.attr("text") + "]")
-		case "date":
-			ms, err := strconv.ParseInt(n.attr("timestamp"), 10, 64)
-			if err != nil {
-				b.WriteString("[date]")
-				continue
-			}
-			b.WriteString(time.UnixMilli(ms).UTC().Format(time.DateOnly))
-		case "inlineCard":
-			if url := n.attr("url"); url != "" {
-				b.WriteString(url)
-			} else {
-				b.WriteString("[link]")
-			}
-		default:
-			b.WriteString(strings.TrimSpace(block(n)))
+	for i := 0; i < len(nodes); {
+		m, ok := outerMark(nodes[i])
+		if !ok {
+			b.WriteString(inlineNode(nodes[i]))
+			i++
+			continue
 		}
+		var run []node
+		for ; i < len(nodes) && hasMark(nodes[i], m); i++ {
+			n := nodes[i]
+			n.Marks = slices.DeleteFunc(slices.Clone(n.Marks), func(o mark) bool { return o.Type == m.Type })
+			run = append(run, n)
+		}
+		b.WriteString(wrap(run, m))
 	}
 	return b.String()
 }
 
-func marked(n node) string {
-	// Emphasis markers only work touching the text, so spaces go outside them.
-	body := strings.Trim(n.Text, " ")
-	if body == "" {
-		return n.Text
-	}
-	lead, trail, _ := strings.Cut(n.Text, body)
-	code, href := false, ""
-	for _, m := range n.Marks {
-		switch m.Type {
-		case "code":
-			code = true
-		case "link":
-			href, _ = m.Attrs["href"].(string)
+var markers = map[string]string{"strong": "**", "em": "*", "strike": "~~"}
+
+func outerMark(n node) (mark, bool) {
+	for _, kind := range []string{"link", "strong", "em", "strike"} {
+		for _, m := range n.Marks {
+			if m.Type == kind && n.Type == "text" {
+				return m, true
+			}
 		}
 	}
-	s := body
-	switch {
-	case code && strings.Contains(body, "`"):
-		s = "`` " + body + " ``"
-	case code:
-		s = "`" + body + "`"
-	case href != body:
-		s = escape(body)
-	}
-	for _, m := range n.Marks {
-		switch m.Type {
-		case "strong":
-			s = "**" + s + "**"
-		case "em":
-			s = "*" + s + "*"
-		case "strike":
-			s = "~~" + s + "~~"
-		}
-	}
-	if href != "" && href != body {
-		s = "[" + s + "](" + href + ")"
-	}
-	return lead + s + trail
+	return mark{}, false
 }
+
+func hasMark(n node, m mark) bool {
+	return n.Type == "text" && slices.ContainsFunc(n.Marks, func(o mark) bool {
+		return o.Type == m.Type && o.Attrs["href"] == m.Attrs["href"]
+	})
+}
+
+func wrap(run []node, m mark) string {
+	if m.Type == "link" {
+		return link(run, m)
+	}
+	// Markers only work touching the text, so spaces go outside them.
+	s := inline(run)
+	body := strings.Trim(s, " ")
+	if body == "" {
+		return s
+	}
+	lead, trail, _ := strings.Cut(s, body)
+	return lead + markers[m.Type] + body + markers[m.Type] + trail
+}
+
+// bareLink is an address that's recognised without any markers around it.
+var bareLink = regexp.MustCompile(`^https?://[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+(/[^\s<>()\[\]*~|` + "`" + `\\&]*)?$`)
+var bareEmail = regexp.MustCompile(`^[A-Za-z0-9]+([.-][A-Za-z0-9]+)*@[A-Za-z0-9]+(\.[A-Za-z0-9]+)+$`)
+
+func link(run []node, m mark) string {
+	href, _ := m.Attrs["href"].(string)
+	plain := ""
+	for _, n := range run {
+		plain += n.Text
+	}
+	if len(run) == 1 && len(run[0].Marks) == 0 {
+		switch {
+		case plain == href && bareLink.MatchString(href) && !strings.ContainsAny(href[len(href)-1:], ".,:;!?'\"_"),
+			"mailto:"+plain == href && bareEmail.MatchString(plain):
+			return plain
+		}
+	}
+	s := strings.ReplaceAll(inline(run), "\n", " ")
+	body := strings.Trim(s, " ")
+	if body == "" {
+		return s
+	}
+	lead, trail, _ := strings.Cut(s, body)
+	if strings.ContainsAny(href, " ()<>") {
+		href = "<" + strings.NewReplacer("<", "%3C", ">", "%3E").Replace(href) + ">"
+	}
+	return lead + "[" + brackets(body) + "](" + href + ")" + trail
+}
+
+// brackets escapes the ones that would end a link's text early.
+func brackets(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '\\':
+			b.WriteByte(s[i])
+			if i++; i == len(s) {
+				return b.String()
+			}
+		case '[', ']':
+			b.WriteByte('\\')
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
+}
+
+func inlineNode(n node) string {
+	switch n.Type {
+	case "text":
+		if slices.ContainsFunc(n.Marks, func(m mark) bool { return m.Type == "code" }) {
+			return codeSpan(n.Text)
+		}
+		return escape(n.Text)
+	case "hardBreak":
+		return "\n"
+	case "mention":
+		name := n.attr("text")
+		if name == "" {
+			name = n.attr("id")
+		}
+		return "@" + strings.TrimPrefix(name, "@")
+	case "emoji":
+		if t := n.attr("text"); t != "" {
+			return t
+		}
+		return n.attr("shortName")
+	case "status":
+		return "[" + n.attr("text") + "]"
+	case "date":
+		ms, err := strconv.ParseInt(n.attr("timestamp"), 10, 64)
+		if err != nil {
+			return "[date]"
+		}
+		return time.UnixMilli(ms).UTC().Format(time.DateOnly)
+	case "inlineCard":
+		if url := n.attr("url"); url != "" {
+			return url
+		}
+		return "[link]"
+	}
+	return strings.TrimSpace(block(n))
+}
+
+func codeSpan(s string) string {
+	fence := "`"
+	for strings.Contains(s, fence) {
+		fence += "`"
+	}
+	if len(fence) > 1 {
+		return fence + " " + s + " " + fence
+	}
+	body := strings.Trim(s, " ")
+	if body == "" {
+		return s
+	}
+	lead, trail, _ := strings.Cut(s, body)
+	return lead + fence + body + fence + trail
+}
+
+var angleEmail = regexp.MustCompile(`^<[^\s<>]+@[^\s<>]+>`)
 
 // escape protects characters Markdown would act on, leaving alone the ones it
 // wouldn't: an asterisk between spaces, or an underscore inside a word.
 func escape(s string) string {
 	var b strings.Builder
 	r := []rune(s)
-	space := func(i int) bool { return i < 0 || i >= len(r) || r[i] == ' ' || r[i] == '\n' }
-	word := func(i int) bool {
-		return i >= 0 && i < len(r) && (r[i] == '_' || r[i] >= '0' && r[i] <= '9' || r[i] >= 'A' && r[i] <= 'Z' || r[i] >= 'a' && r[i] <= 'z' || r[i] > 127)
+	at := func(i int) rune {
+		if i < 0 || i >= len(r) {
+			return 0
+		}
+		return r[i]
+	}
+	space := func(i int) bool { return at(i) == ' ' }
+	// inWord says whether a run of underscores has a letter or digit on both sides.
+	inWord := func(i int) bool {
+		a, b := i, i
+		for at(a) == '_' {
+			a--
+		}
+		for at(b) == '_' {
+			b++
+		}
+		word := func(c rune) bool { return unicode.IsLetter(c) || unicode.IsDigit(c) }
+		return word(at(a)) && word(at(b))
 	}
 	for i, c := range r {
 		alone := space(i-1) && space(i+1)
-		switch {
-		case c == '`',
-			c == '*' && !alone,
-			c == '_' && !alone && (!word(i-1) || !word(i+1)),
-			c == '\\' && i+1 < len(r) && strings.ContainsRune("\\`*_[]#+-.!|>", r[i+1]),
-			c == ']' && i+1 < len(r) && r[i+1] == '(':
+		next := at(i + 1)
+		special := false
+		switch c {
+		case '`':
+			special = true
+		case '*', '~':
+			special = !alone
+		case '_':
+			special = !alone && !inWord(i)
+		case '\\':
+			special = next == 0 || next < 128 && isPunct(byte(next))
+		case ']':
+			special = next == '(' || next == '[' || next == ':'
+		case '<':
+			special = next == '/' || next == '!' || next == '?' || unicode.IsLetter(next) || angleEmail.MatchString(string(r[i:]))
+		case '&':
+			special = entity.MatchString(string(r[i:]))
+		}
+		if special {
 			b.WriteByte('\\')
 		}
 		b.WriteRune(c)

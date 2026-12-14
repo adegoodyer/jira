@@ -19,6 +19,8 @@
 | Plain output, no full-screen mode | it works in pipes and scripts; others do full-screen already |
 | `--json` has its own format | Jira's is deeply nested, with names like `customfield_10021`. `jira api` will give the original |
 | Markdown in and out | nobody writes Atlassian Document Format by hand. An edit that would lose something stops unless forced |
+| An edit keeps every block of a description that's still the same | so changing one line can't damage a mention or an attachment elsewhere |
+| Fields are set by name, and checked against what the issue really has | IDs differ between sites, and which fields exist differs between projects |
 | You name the status you want, not the transition | and it never goes through others to get there, as that can notify people |
 | Risky changes ask first | `--yes` skips it, and scripts need it. Deleting a project or field means typing its name |
 | Workflows are edited as files | export, diff, validate, apply: there's too much in one for flags |
@@ -26,7 +28,7 @@
 ## Roadmap
 1. **Issues**
    - ✅ `auth`, `config`, `issue list`, `issue view`
-   - `issue create`, `edit`, `assign`, `move`, `comment`
+   - ✅ `issue create`, `edit`, `assign`, `move`, `comment`
    - `issue branch-name`, and `issue start`: assign to you, move to in progress, then run your branch command (`git switch -c {branch}` by default)
    - `status`: what needs you today, on every site
    - `api`

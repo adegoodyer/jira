@@ -189,12 +189,9 @@ func (c *Client) Search(ctx context.Context, jql string, limit int) (issues []Is
 // checkJQL asks Jira what's wrong with a query. A search only fails for broken syntax:
 // for a field or value that doesn't exist, it just finds nothing.
 func (c *Client) checkJQL(ctx context.Context, jql string) error {
-	body, err := json.Marshal(map[string][]string{"queries": {jql}})
-	if err != nil {
-		return err
-	}
 	var out struct{ Queries []struct{ Errors []string } }
-	if err := c.read(ctx, http.MethodPost, "read:jira-work", "jql/parse", url.Values{"validation": {"strict"}}, body, &out); err != nil {
+	if err := c.send(ctx, request{method: http.MethodPost, scope: "read:jira-work", path: "jql/parse", query: url.Values{"validation": {"strict"}},
+		body: map[string][]string{"queries": {jql}}, out: &out}); err != nil {
 		return err
 	}
 	for _, q := range out.Queries {

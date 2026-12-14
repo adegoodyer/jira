@@ -51,7 +51,9 @@ func run() int {
 		OpenURL: browser.OpenURL, Version: version,
 	}
 	if term.IsTerminal(int(os.Stdin.Fd())) && errTTY {
-		app.Prompt = &cli.Terminal{Ctx: ctx, In: os.Stdin, Out: os.Stderr}
+		prompt := &cli.Terminal{Ctx: ctx, In: os.Stdin, Out: os.Stderr}
+		app.Prompt = prompt
+		app.Edit = cli.FileEditor{Getenv: os.Getenv, Err: os.Stderr, Ask: prompt.Ask}.Edit
 	}
 	return cli.Run(ctx, app, os.Args[1:])
 }

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -19,7 +20,7 @@ import (
 const Gateway = "api.atlassian.com"
 
 // AllScopes is what a token needs for everything the fake answers.
-var AllScopes = []string{"read:jira-work", "read:jira-user"}
+var AllScopes = []string{"read:jira-work", "read:jira-user", "write:jira-work"}
 
 // Token is a credential the fake accepts.
 type Token struct {
@@ -42,6 +43,8 @@ type Site struct {
 	Me       User
 	Users    []User
 	Projects []string
+	// Unassignable are the IDs of people who can't be given issues.
+	Unassignable []string
 	// Issues are raw "fields" objects by key.
 	Issues   map[string]string
 	Names    map[string]string
@@ -57,12 +60,35 @@ type Site struct {
 	// status that doesn't exist. As on the real Jira, a search then finds nothing and
 	// says nothing; only jql/parse reports them.
 	QueryErrors []string
+	Types       []Type
+	// EditFields are the fields that can be changed on every issue.
+	EditFields  map[string]string
+	Transitions []Transition
+	// WriteError makes every change fail with a 400 and this body.
+	WriteError string
+	// BeforeWrite runs just before a change is made.
+	BeforeWrite func()
+}
+
+// Type is an issue type, with the fields an issue of it can have. Fields are in the
+// form Jira describes them, by ID.
+type Type struct {
+	ID, Name string
+	Subtask  bool
+	Fields   map[string]string
+}
+
+// Transition is one way out of an issue's status.
+type Transition struct {
+	ID, Name, To string
+	Fields       map[string]string
 }
 
 // Request is one request the fake received.
 type Request struct {
 	Method, Host, Path string
 	Query              map[string][]string
+	Body               map[string]any
 }
 
 // Server answers for any number of sites. Use it as an http.RoundTripper.
@@ -70,9 +96,9 @@ type Server struct {
 	t     testing.TB
 	mu    sync.Mutex
 	sites []*Site
-	// Busy makes the next n authenticated requests fail with 429.
-	Busy     int
-	Requests []Request
+	// Busy makes the next n authenticated requests fail with 429, and Down with 503.
+	Busy, Down int
+	Requests   []Request
 }
 
 func New(t testing.TB, sites ...*Site) *Server {
@@ -111,10 +137,22 @@ func (s *Server) RoundTrip(req *http.Request) (*http.Response, error) {
 	if req.URL.Scheme != "https" {
 		s.t.Errorf("request over %s: %s", req.URL.Scheme, req.URL)
 	}
-	s.Requests = append(s.Requests, Request{req.Method, req.URL.Host, req.URL.Path, req.URL.Query()})
-	status, body := s.answer(req)
+	r := Request{Method: req.Method, Host: req.URL.Host, Path: req.URL.Path, Query: req.URL.Query()}
+	if req.Body != nil {
+		b, err := io.ReadAll(req.Body)
+		if err != nil {
+			return nil, err
+		}
+		if len(b) > 0 {
+			if err := json.Unmarshal(b, &r.Body); err != nil || req.Header.Get("Content-Type") != "application/json" {
+				s.t.Errorf("%s %s: bad body %q", req.Method, req.URL.Path, b)
+			}
+		}
+	}
+	s.Requests = append(s.Requests, r)
+	status, body := s.answer(req, r.Body)
 	h := http.Header{"Content-Type": {"application/json"}}
-	if status == http.StatusTooManyRequests {
+	if status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable {
 		h.Set("Retry-After", "0")
 	}
 	return &http.Response{
@@ -123,12 +161,12 @@ func (s *Server) RoundTrip(req *http.Request) (*http.Response, error) {
 	}, nil
 }
 
-func (s *Server) answer(req *http.Request) (int, []byte) {
+func (s *Server) answer(req *http.Request, body map[string]any) (int, []byte) {
 	path := req.URL.Path
 	if req.URL.Host == Gateway {
 		for _, site := range s.sites {
 			if rest, ok := strings.CutPrefix(path, "/ex/jira/"+site.CloudID); ok {
-				return s.api(site, req, rest, true)
+				return s.api(site, req, body, rest, true)
 			}
 		}
 		return http.StatusNotFound, []byte(`{"code":404,"message":"Not Found"}`)
@@ -143,12 +181,12 @@ func (s *Server) answer(req *http.Request) (int, []byte) {
 			}
 			return http.StatusOK, encode(map[string]string{"cloudId": site.CloudID})
 		}
-		return s.api(site, req, path, false)
+		return s.api(site, req, body, path, false)
 	}
 	return http.StatusNotFound, []byte(`<html>Site unavailable</html>`)
 }
 
-func (s *Server) api(site *Site, req *http.Request, path string, gateway bool) (int, []byte) {
+func (s *Server) api(site *Site, req *http.Request, body map[string]any, path string, gateway bool) (int, []byte) {
 	email, secret, _ := req.BasicAuth()
 	i := slices.IndexFunc(site.Tokens, func(t Token) bool {
 		return t.Email == email && t.Secret == secret && (t.Scopes != nil) == gateway
@@ -160,20 +198,34 @@ func (s *Server) api(site *Site, req *http.Request, path string, gateway bool) (
 		s.Busy--
 		return http.StatusTooManyRequests, []byte(`{"message":"Rate limited"}`)
 	}
+	if s.Down > 0 {
+		s.Down--
+		return http.StatusServiceUnavailable, nil
+	}
 	need := "read:jira-work"
+	isParse := strings.HasSuffix(path, "/jql/parse")
 	if strings.HasSuffix(path, "/myself") || strings.Contains(path, "/user/") {
 		need = "read:jira-user"
+	} else if req.Method != http.MethodGet && !isParse {
+		need = "write:jira-work"
 	}
 	if gateway && !slices.Contains(site.Tokens[i].Scopes, need) {
 		return http.StatusUnauthorized, []byte(`{"code":401,"message":"Unauthorized; scope does not match"}`)
 	}
 	rest, ok := strings.CutPrefix(path, "/rest/api/3/")
-	if ok && rest == "jql/parse" && req.Method == http.MethodPost && req.URL.Query().Get("validation") == "strict" {
-		var in struct{ Queries []string }
-		if err := json.NewDecoder(req.Body).Decode(&in); err != nil || len(in.Queries) != 1 || req.Header.Get("Content-Type") != "application/json" {
-			s.t.Errorf("bad request to jql/parse: %v %v", in, err)
+	if ok && isParse && req.Method == http.MethodPost && req.URL.Query().Get("validation") == "strict" {
+		queries, _ := body["queries"].([]any)
+		if len(queries) != 1 {
+			s.t.Errorf("bad request to jql/parse: %v", body)
 		}
-		return http.StatusOK, encode(map[string]any{"queries": []any{map[string]any{"query": in.Queries[0], "errors": site.QueryErrors}}})
+		return http.StatusOK, encode(map[string]any{"queries": []any{map[string]any{"query": queries[0], "errors": site.QueryErrors}}})
+	}
+	if ok && req.Method != http.MethodGet {
+		if f := site.BeforeWrite; f != nil {
+			site.BeforeWrite = nil
+			f()
+		}
+		return s.write(site, req.Method, rest, body)
 	}
 	if !ok || req.Method != http.MethodGet {
 		s.t.Errorf("unexpected request: %s %s", req.Method, req.URL)
@@ -190,10 +242,18 @@ func (s *Server) api(site *Site, req *http.Request, path string, gateway bool) (
 			values = append(values, map[string]string{"key": p, "name": p + " project"})
 		}
 		return http.StatusOK, encode(map[string]any{"values": values, "isLast": end == len(site.Projects), "total": len(site.Projects)})
-	case rest == "user/search":
+	case strings.HasPrefix(rest, "issue/createmeta/"):
+		return s.createMeta(site, strings.Split(rest, "/")[2:], q.Get("startAt"), q.Get("maxResults"))
+	case rest == "user/search", rest == "user/assignable/search":
+		if rest != "user/search" && q.Get("issueKey") == "" && q.Get("project") == "" {
+			s.t.Error("asked who can be assigned, but not to what")
+		}
 		found := []map[string]any{}
 		for _, u := range site.Users {
 			text := strings.ToLower(u.Name + " " + u.Email)
+			if rest != "user/search" && slices.Contains(site.Unassignable, u.ID) {
+				continue
+			}
 			if strings.Contains(text, strings.ToLower(q.Get("query"))) {
 				found = append(found, user(u))
 			}
@@ -236,6 +296,18 @@ func (s *Server) api(site *Site, req *http.Request, path string, gateway bool) (
 				out["schema"] = schema
 			}
 			return http.StatusOK, encode(out)
+		case "editmeta":
+			return http.StatusOK, encode(map[string]any{"fields": rawFields(s.t, site.EditFields)})
+		case "transitions":
+			out := []any{}
+			for _, tr := range site.Transitions {
+				t := map[string]any{"id": tr.ID, "name": tr.Name, "to": map[string]string{"name": tr.To}}
+				if q.Get("expand") == "transitions.fields" {
+					t["fields"] = rawFields(s.t, tr.Fields)
+				}
+				out = append(out, t)
+			}
+			return http.StatusOK, encode(map[string]any{"transitions": out})
 		case "comment":
 			all := slices.Clone(site.Comments[key])
 			if q.Get("orderBy") == "-created" {
@@ -251,6 +323,153 @@ func (s *Server) api(site *Site, req *http.Request, path string, gateway bool) (
 	}
 	s.t.Errorf("unexpected request: %s %s", req.Method, req.URL)
 	return http.StatusNotFound, nil
+}
+
+func rawFields(t testing.TB, fields map[string]string) map[string]json.RawMessage {
+	out := map[string]json.RawMessage{}
+	for id, f := range fields {
+		out[id] = raw(t, f)
+	}
+	return out
+}
+
+// createMeta answers for a project's types, or the fields of one.
+func (s *Server) createMeta(site *Site, parts []string, start, size string) (int, []byte) {
+	if !slices.Contains(site.Projects, parts[0]) {
+		return http.StatusNotFound, encode(map[string]any{"errorMessages": []string{"No project could be found with key '" + parts[0] + "'."}})
+	}
+	if len(parts) == 2 {
+		var out []any
+		from, to := site.page(start, size, len(site.Types))
+		for _, t := range site.Types[from:to] {
+			out = append(out, map[string]any{"id": t.ID, "name": t.Name, "subtask": t.Subtask})
+		}
+		return http.StatusOK, encode(map[string]any{"issueTypes": out, "total": len(site.Types), "startAt": from})
+	}
+	i := slices.IndexFunc(site.Types, func(t Type) bool { return t.ID == parts[2] })
+	if i < 0 {
+		s.t.Fatalf("no type %s", parts[2])
+	}
+	ids := slices.Sorted(maps.Keys(site.Types[i].Fields))
+	from, to := site.page(start, size, len(ids))
+	var out []any
+	for _, id := range ids[from:to] {
+		var f map[string]any
+		_ = json.Unmarshal(raw(s.t, site.Types[i].Fields[id]), &f)
+		f["fieldId"] = id
+		out = append(out, f)
+	}
+	return http.StatusOK, encode(map[string]any{"fields": out, "total": len(ids), "startAt": from})
+}
+
+// write answers a change. It isn't made, but it's refused where Jira would refuse it.
+func (s *Server) write(site *Site, method, path string, body map[string]any) (int, []byte) {
+	if site.WriteError != "" {
+		return http.StatusBadRequest, []byte(site.WriteError)
+	}
+	s.checkText(body)
+	parts := strings.Split(path, "/")
+	fields, _ := body["fields"].(map[string]any)
+	if method == http.MethodPost && path == "issue" {
+		project, _ := fields["project"].(map[string]any)
+		kind, _ := fields["issuetype"].(map[string]any)
+		i := slices.IndexFunc(site.Types, func(t Type) bool { return t.ID == kind["id"] })
+		if i < 0 {
+			return http.StatusBadRequest, encode(map[string]any{"errors": map[string]string{"issuetype": "Specify a valid issue type"}})
+		}
+		if code, b := refuse(body, site.Types[i].Fields, true); code != 0 {
+			return code, b
+		}
+		return http.StatusCreated, encode(map[string]string{"id": "10", "key": fmt.Sprintf("%v-10", project["key"])})
+	}
+	if len(parts) < 2 || parts[0] != "issue" {
+		s.t.Errorf("unexpected change: %s %s", method, path)
+		return http.StatusNotFound, nil
+	}
+	if _, ok := site.Issues[parts[1]]; !ok {
+		return http.StatusNotFound, encode(map[string]any{"errorMessages": []string{"Issue does not exist or you do not have permission to see it."}})
+	}
+	switch strings.Join(append([]string{method}, parts[2:]...), " ") {
+	case "PUT":
+		if code, b := refuse(body, site.EditFields, false); code != 0 {
+			return code, b
+		}
+		return http.StatusNoContent, nil
+	case "PUT assignee":
+		if _, ok := body["accountId"]; !ok {
+			s.t.Errorf("no accountId in %v", body)
+		}
+		return http.StatusNoContent, nil
+	case "POST transitions":
+		tr, _ := body["transition"].(map[string]any)
+		i := slices.IndexFunc(site.Transitions, func(t Transition) bool { return t.ID == tr["id"] })
+		if i < 0 {
+			return http.StatusBadRequest, encode(map[string]any{"errorMessages": []string{"It is not on the appropriate screen, or unknown."}})
+		}
+		if code, b := refuse(body, site.Transitions[i].Fields, true); code != 0 {
+			return code, b
+		}
+		return http.StatusNoContent, nil
+	case "POST comment":
+		if _, ok := body["body"].(map[string]any); !ok {
+			return http.StatusBadRequest, encode(map[string]any{"errorMessages": []string{"Comment body is not valid!"}})
+		}
+		return http.StatusCreated, encode(map[string]string{"id": "77"})
+	}
+	s.t.Errorf("unexpected change: %s %s", method, path)
+	return http.StatusNotFound, nil
+}
+
+// refuse copies Jira's answer to a field an issue can't have, or a required one left out.
+func refuse(body map[string]any, allowed map[string]string, needRequired bool) (int, []byte) {
+	errs := map[string]string{}
+	fields := map[string]any{}
+	for _, part := range []string{"fields", "update"} {
+		m, _ := body[part].(map[string]any)
+		maps.Copy(fields, m)
+	}
+	for id := range fields {
+		if _, ok := allowed[id]; !ok && id != "project" && id != "issuetype" {
+			errs[id] = "Field '" + id + "' cannot be set. It is not on the appropriate screen, or unknown."
+		}
+	}
+	for id, f := range allowed {
+		var meta struct {
+			Name                      string
+			Required, HasDefaultValue bool
+		}
+		_ = json.Unmarshal([]byte(f), &meta)
+		if _, given := fields[id]; needRequired && meta.Required && !meta.HasDefaultValue && !given {
+			errs[id] = meta.Name + " is required."
+		}
+	}
+	if len(errs) == 0 {
+		return 0, nil
+	}
+	return http.StatusBadRequest, encode(map[string]any{"errorMessages": []string{}, "errors": errs})
+}
+
+// checkText makes sure every document in a change is one Jira would accept.
+func (s *Server) checkText(v any) {
+	switch v := v.(type) {
+	case map[string]any:
+		if v["type"] == "doc" {
+			if err := CheckADF(encode(v)); err != nil {
+				s.t.Errorf("Jira would refuse this text: %v", err)
+			}
+			return
+		}
+		for k, e := range v {
+			if _, isText := e.(string); isText && (k == "description" || k == "environment") {
+				s.t.Errorf("%s has to be a document", k)
+			}
+			s.checkText(e)
+		}
+	case []any:
+		for _, e := range v {
+			s.checkText(e)
+		}
+	}
 }
 
 func (site *Site) issue(t testing.TB, key string) map[string]any {

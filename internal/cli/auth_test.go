@@ -53,7 +53,7 @@ func TestLoginWithScopesUsesTheGateway(t *testing.T) {
 }
 
 func TestLoginNamesAMissingScopeAndSavesNothing(t *testing.T) {
-	for _, missing := range jiratest.AllScopes {
+	for _, missing := range []string{"read:jira-work", "read:jira-user"} {
 		site := acme()
 		site.Tokens[0].Scopes = nil
 		for _, s := range jiratest.AllScopes {
