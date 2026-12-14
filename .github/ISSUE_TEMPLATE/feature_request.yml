@@ -1,0 +1,17 @@
+name: Feature request
+description: Suggest a command, a flag or a change in behaviour
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: The task itself, and why today's commands don't cover it. The roadmap in docs/design.md has what's already planned.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: How might it look?
+      description: A command you'd like to be able to type, if you have one in mind
+      render: console
