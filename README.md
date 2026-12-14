@@ -22,6 +22,8 @@ APP-57  Story  To Do        Medium    2d ago   Remember the last project
 - [Default Project](#default-project)
 - [Several Sites](#several-sites)
 - [Scripts and CI](#scripts-and-ci)
+- [Contributing](#contributing)
+- [Licence](#licence)
 
 ## Install
 Needs Go 1.27.5 or newer and [Task](https://taskfile.dev):
@@ -138,3 +140,10 @@ jira issue list --jq '.[] | select(.priority == "High") | .key'
 | 1         | it didn't                            |
 | 2         | the command was wrong                |
 | 4         | you need to log in, or log in again  |
+
+## Contributing
+- bug reports, ideas and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md), and [DEVELOPMENT.md](DEVELOPMENT.md) for building and testing
+- report a security problem privately, as [SECURITY.md](SECURITY.md) says, not in a public issue
+
+## Licence
+[MIT](LICENSE)

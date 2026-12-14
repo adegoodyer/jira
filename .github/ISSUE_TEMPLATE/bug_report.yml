@@ -1,0 +1,43 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `jira --version`
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: e.g. macOS 16, Ubuntu 26.04, Windows 11 (WSL)
+    validations:
+      required: true
+  - type: dropdown
+    id: project
+    attributes:
+      label: Kind of project
+      description: They have different fields and rules. If you don't know, pick the last one.
+      options:
+        - Team-managed
+        - Company-managed
+        - Not sure, or it doesn't matter here
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and output
+      description: The command you ran and everything it printed. Remove tokens, emails, site names and anything private from your issues.
+      render: console
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
