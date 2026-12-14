@@ -32,6 +32,7 @@ with "Create API token with scopes", the Jira app, and these scopes:
 
   read:jira-work    issues, comments and projects
   read:jira-user    your account, and finding people
+  write:jira-work   creating and changing issues, and commenting
 
 Tokens without scopes work too, but can do everything you can.
 

@@ -9,13 +9,16 @@ APP-42  Bug    In Progress  High      3h ago   Login times out on slow connectio
 APP-57  Story  To Do        Medium    2d ago   Remember the last project
 ```
 
-> Early days: you can log in, and list and view issues. Creating and changing them comes next; see the [roadmap](docs/design.md#roadmap).
+> Early days: you can work with issues. Sprints, boards and the rest are on the [roadmap](docs/design.md#roadmap).
 >
 > Not made by or connected with Atlassian. [jira-cli](https://github.com/ankitpokhrel/jira-cli) also installs a command called `jira`; if you have both, the first on your `PATH` wins.
 
 - [Install](#install)
 - [Log in](#log-in)
-- [Issues](#issues)
+- [Find Issues](#find-issues)
+- [Change Issues](#change-issues)
+  - [Fields](#fields)
+  - [Descriptions and Comments](#descriptions-and-comments)
 - [Default Project](#default-project)
 - [Several Sites](#several-sites)
 - [Scripts and CI](#scripts-and-ci)
@@ -38,10 +41,11 @@ jira completion bash > ~/.local/share/bash-completion/completions/jira
 1. Open [Atlassian API tokens](https://id.atlassian.com/manage-profile/security/api-tokens) and choose **Create API token with scopes**
 2. Pick the **Jira** app, then these scopes:
 
-   | Scope            | For                                  |
-   | ---------------- | ------------------------------------ |
-   | `read:jira-work` | issues, comments and projects        |
-   | `read:jira-user` | your account, and finding people     |
+   | Scope             | For                                             |
+   | ----------------- | ----------------------------------------------- |
+   | `read:jira-work`  | issues, comments and projects                   |
+   | `read:jira-user`  | your account, and finding people                |
+   | `write:jira-work` | creating and changing issues, and commenting    |
 
 3. Log in with it:
 
@@ -53,7 +57,7 @@ jira completion bash > ~/.local/share/bash-completion/completions/jira
 - the token goes in your system keyring, or in a file only you can read when there isn't one
 - tokens without scopes work too, but can do everything you can
 
-## Issues
+## Find Issues
 ```sh
 jira issue list                                     # yours that aren't finished
 jira issue list --assignee none --type Bug          # bugs nobody has
@@ -66,7 +70,41 @@ jira issue view ABC-123 --web                       # in the browser
 ```
 
 - an issue can be a key, a number in the current project, or its address
-- descriptions and comments are shown as Markdown
+- leave it out on a branch named after one, for these and the commands below
+
+## Change Issues
+```sh
+jira issue create                                   # asks for what it needs
+jira issue create -t Bug --summary "Login times out" --assignee me
+jira issue edit ABC-123                             # summary and description, in your editor ($VISUAL or $EDITOR)
+jira issue edit ABC-123 --priority High --add-label urgent --due 2026-12-31
+
+jira issue move ABC-123 "In Review"
+jira issue move Done --comment "Shipped in 1.4"     # the issue your git branch names
+jira issue assign ABC-123 me                        # or none, or a name
+jira issue comment ABC-123 "Deployed to **staging**"
+git log -5 --oneline | jira issue comment ABC-123 --file -
+```
+
+- `move` takes the status you want. If Jira doesn't allow it from here, it says what it does allow
+- outside a terminal nothing is asked: a command says what's missing and exits 2
+
+### Fields
+```sh
+jira issue edit ABC-123 -f points=5 -f "Target environment=Staging"
+jira issue edit ABC-123 -f points=                  # clear it
+jira config set field.env "Target environment"      # now -f env=Staging
+```
+
+- `-f` takes any field by the name Jira shows; repeat it for a list's values
+- `points` is story points, whatever the project calls them
+- people, dates, choices and numbers are checked before anything is sent
+
+### Descriptions and Comments
+- written and shown as Markdown: headings, lists, tasks, tables, code, quotes and links. A line break stays a line break
+- `> **Info:** text` is a panel; Note, Warning, Success and Error work too
+- parts of a description you don't touch stay exactly as they were
+- if a change would lose something Markdown can't hold, such as a mention or an attachment, it stops and says what. `--force` goes ahead
 
 ## Default Project
 ```sh

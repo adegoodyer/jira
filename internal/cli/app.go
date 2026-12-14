@@ -43,7 +43,11 @@ type App struct {
 	Transport http.RoundTripper
 	Keyring   config.Keyring
 	OpenURL   func(string) error
-	Version   string
+	// Edit opens text in the person's editor and returns what they save.
+	Edit func(context.Context, string) (string, error)
+	// TempDir is where text is kept when it couldn't be used; "" is the usual place.
+	TempDir string
+	Version string
 
 	siteFlag, projectFlag string
 }
