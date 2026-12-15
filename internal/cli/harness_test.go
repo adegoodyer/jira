@@ -44,6 +44,15 @@ func acme() *jiratest.Site {
 		Me:       jiratest.User{ID: "id-ada", Name: "Ada Lovelace", Email: "ada@example.com"},
 		Projects: []string{"APP", "OPS"},
 		Issues:   map[string]string{},
+		Boards: []jiratest.Board{{ID: 1, Name: "APP board", Type: "scrum", Project: "APP"},
+			{ID: 2, Name: "APP triage", Type: "kanban", Project: "APP"}, {ID: 3, Name: "OPS board", Type: "simple", Project: "OPS"}},
+		Sprints: []jiratest.Sprint{
+			{ID: 1, Board: 1, Name: "APP Sprint 1", State: "closed", Start: "2026-11-16T09:00:00.000Z", End: "2026-11-30T09:00:00.000Z", Completed: "2026-11-30T16:00:00.000Z"},
+			{ID: 2, Board: 1, Name: "APP Sprint 2", State: "active", Goal: "Ship login", Start: "2026-12-07T09:00:00.000Z", End: "2026-12-21T09:00:00.000Z"},
+			{ID: 3, Board: 1, Name: "APP Sprint 3", State: "future"},
+			{ID: 4, Board: 1, Name: "Hardening", State: "future"},
+			{ID: 5, Board: 3, Name: "OPS Sprint 1", State: "active", Start: "2026-12-10T09:00:00.000Z", End: "2026-12-24T09:00:00.000Z"},
+		},
 	}
 }
 

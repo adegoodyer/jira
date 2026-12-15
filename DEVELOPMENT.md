@@ -20,7 +20,7 @@ internal/
 ```
 
 - what's planned and why: [docs/design.md](docs/design.md)
-- API reference: [platform](https://developer.atlassian.com/cloud/jira/platform/rest/v3/) and [software](https://developer.atlassian.com/cloud/jira/software/rest/) (boards, sprints). Each endpoint lists its scopes
+- API reference: [platform](https://developer.atlassian.com/cloud/jira/platform/rest/v3/) and [software](https://developer.atlassian.com/cloud/jira/software/rest/) (boards, sprints). Each endpoint lists its scopes; the software pages are long, and [its OpenAPI file](https://dac-static.atlassian.com/cloud/jira/software/swagger.v3.json) has them all
 
 ## Tasks
 ```sh
@@ -38,7 +38,7 @@ task install   # ~/go/bin/jira
 
 ## Rules
 - **Tokens with scopes only work through `api.atlassian.com`**, and ones without only on the site's own address. `jira.Connect` finds out which
-- **Pass the scope to every request**, so an error can name the one that's missing
+- **Pass the scope to every request**, so an error can name the one that's missing. Jira Software's API (boards, sprints) has no classic scopes: give all the granular ones its reference lists, separated by spaces
 - **A search that finds nothing may be a mistake**: for a field or value that doesn't exist, Jira answers with no issues and no error. `Search` then asks `jql/parse`
 - **"scope does not match" can also mean the address is wrong**: the gateway says the same for an endpoint that doesn't exist, so `jira api` says both
 - **Jira pages lists three ways**: `startAt` with `total` or `isLast`, `nextPageToken`, or not at all. `apiPages` follows each

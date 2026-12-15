@@ -108,13 +108,7 @@ func (a *App) issueList(ctx context.Context, o *listOptions) error {
 		return a.printJSON(ctx, &o.json, issues)
 	}
 	if !a.OutTTY {
-		for _, i := range issues {
-			cells := []string{i.Key, i.Type, i.Status, value(i.Priority), name(i.Assignee), i.Updated.Format(time.RFC3339), i.Summary}
-			for j := range cells {
-				cells[j] = term.Line(cells[j])
-			}
-			a.printf("%s\n", strings.Join(cells, "\t"))
-		}
+		a.issueLines(issues)
 		return nil
 	}
 	if len(issues) == 0 {
@@ -129,6 +123,17 @@ func (a *App) issueList(ctx context.Context, o *listOptions) error {
 		a.notef("\nThis covers every project on %s; pick one with --project, or: jira config set project <key>", c.Host)
 	}
 	return nil
+}
+
+// issueLines prints issues for a script: one a line, tab-separated.
+func (a *App) issueLines(issues []jira.Issue) {
+	for _, i := range issues {
+		cells := []string{i.Key, i.Type, i.Status, value(i.Priority), name(i.Assignee), i.Updated.Format(time.RFC3339), i.Summary}
+		for j := range cells {
+			cells[j] = term.Line(cells[j])
+		}
+		a.printf("%s\n", strings.Join(cells, "\t"))
+	}
 }
 
 func (a *App) issueTable(issues []jira.Issue, people bool) {

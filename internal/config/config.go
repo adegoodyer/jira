@@ -28,6 +28,8 @@ type Site struct {
 type Config struct {
 	DefaultSite    string `yaml:"default_site,omitempty"`
 	DefaultProject string `yaml:"default_project,omitempty"`
+	// DefaultBoard is a board's ID.
+	DefaultBoard string `yaml:"default_board,omitempty"`
 	// Branch is the template for branch names, and BranchCommand what makes a branch.
 	Branch        string `yaml:"branch,omitempty"`
 	BranchCommand string `yaml:"branch_command,omitempty"`

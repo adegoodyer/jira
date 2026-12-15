@@ -17,7 +17,7 @@ APP-42  Bug    In Progress  High      3h ago   Login times out on slow connectio
 APP-57  Story  To Do        Medium    2d ago   Remember the last project
 ```
 
-> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. Sprints, boards and the rest are on the [roadmap](docs/design.md#roadmap); `jira api` reaches them already.
+> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. Epics, attachments and the rest are on the [roadmap](docs/design.md#roadmap); `jira api` reaches them already.
 >
 > Not made by or connected with Atlassian. [jira-cli](https://github.com/ankitpokhrel/jira-cli) also installs a command called `jira`; if you have both, the first on your `PATH` wins.
 
@@ -28,6 +28,7 @@ APP-57  Story  To Do        Medium    2d ago   Remember the last project
   - [Fields](#fields)
   - [Descriptions and Comments](#descriptions-and-comments)
 - [Start Work](#start-work)
+- [Sprints and Boards](#sprints-and-boards)
 - [What Needs You](#what-needs-you)
 - [Default Project](#default-project)
 - [Several Sites](#several-sites)
@@ -68,6 +69,17 @@ jira completion bash > ~/.local/share/bash-completion/completions/jira
    | `read:jira-work`  | issues, comments and projects                   |
    | `read:jira-user`  | your account, and finding people                |
    | `write:jira-work` | creating and changing issues, and commenting    |
+
+   For sprints and boards, also these. Without them the rest still works, and `jira sprint` and `jira board` name the one that's missing:
+
+   | Scope                             | For                                 |
+   | --------------------------------- | ----------------------------------- |
+   | `read:board-scope:jira-software`  | boards                              |
+   | `read:project:jira`               | finding a project's boards          |
+   | `read:issue-details:jira`         | a board by its ID                   |
+   | `read:sprint:jira-software`       | sprints                             |
+   | `write:sprint:jira-software`      | moving issues into a sprint         |
+   | `write:board-scope:jira-software` | moving issues back to the backlog   |
 
 3. Log in with it:
 
@@ -145,6 +157,36 @@ To make branches some other way, or name them differently:
 jira config set branch-command "git switch -c {branch} origin/main"   # for this repository
 jira config set branch "{key}-{summary}" --global
 ```
+
+## Sprints and Boards
+```
+$ jira sprint view
+APP Sprint 12  active
+2026-12-07 to 2026-12-21, 6 days left
+Goal: Ship the new login
+https://example.atlassian.net/secure/RapidBoard.jspa?rapidView=12
+
+KEY     TYPE   STATUS       PRIORITY  ASSIGNEE      UPDATED  SUMMARY
+APP-42  Bug    In Progress  High      Ada Lovelace  3h ago   Login times out on slow connections
+APP-57  Story  To Do        Medium                  2d ago   Remember the last project
+
+1 to do, 1 in progress, 0 done
+```
+
+```sh
+jira sprint list                          # active and future; --all for closed ones too
+jira sprint view next                     # or an ID, or a name or part of one
+jira sprint add next ABC-123 ABC-124      # move issues into a sprint
+jira sprint add active                    # the issue your git branch names
+jira sprint remove ABC-123                # back to the backlog
+
+jira board list
+jira board view --web
+```
+
+- the board is the current project's. If it has several, pick one with `--board`, or `jira config set board <board>`
+- a sprint's ID needs no board: IDs are unique on a site
+- piped, `jira sprint view` prints its issues as `jira issue list` does
 
 ## What Needs You
 ```

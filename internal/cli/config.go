@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -51,6 +52,8 @@ setting is kept in its own git config, and beats the global one.
 
   project          the project to work in. --project beats it
   site             the site to use when there's no project to go on. --site beats it
+  board            the board for jira board and sprint, by ID or name. --board and
+                   --project beat it
   branch           how jira issue start names branches: {type}/{key}-{summary} unless
                    set. {type} is fix for a bug and feat for anything else
   branch-command   what jira issue start runs to make the branch: git switch unless set.
@@ -60,6 +63,7 @@ field.<name> is a short name for --field, and works everywhere. Give several fie
 separated by commas, to use whichever a project has.`,
 		Example: `  jira config set project ABC
   jira config set site example --global
+  jira config set board "Mobile team"
   jira config set branch-command "git switch -c {branch} origin/main"
   jira config set field.env "Environment, Target environment"`,
 		Args: args(2, 2),
@@ -89,6 +93,21 @@ separated by commas, to use whichever a project has.`,
 					}
 					value = site.Host
 				}
+			case "board":
+				s, err := a.session(ctx)
+				if err != nil {
+					return explain(err)
+				}
+				project := s.project(ctx)
+				c, err := s.forProject(ctx, project)
+				if err != nil {
+					return explain(err)
+				}
+				b, err := findBoard(ctx, c, value)
+				if err != nil {
+					return explain(err)
+				}
+				value = strconv.Itoa(b.ID)
 			case "branch":
 				if err := checkTemplate(value); err != nil {
 					return err
@@ -140,7 +159,7 @@ func (a *App) configUnsetCmd() *cobra.Command {
 	return cmd
 }
 
-var settings = []string{"project", "site", "branch", "branch-command"}
+var settings = []string{"project", "site", "board", "branch", "branch-command"}
 
 // globalSetting is where a setting is kept in the config file.
 func globalSetting(cfg *config.Config, name string) *string {
@@ -149,6 +168,8 @@ func globalSetting(cfg *config.Config, name string) *string {
 		return &cfg.DefaultProject
 	case "site":
 		return &cfg.DefaultSite
+	case "board":
+		return &cfg.DefaultBoard
 	case "branch":
 		return &cfg.Branch
 	}

@@ -40,14 +40,17 @@ type Error struct {
 	Messages []string
 	// Fields has what's wrong with each field, by ID.
 	Fields map[string]string
-	// Scope is the one the token is missing, if that's the reason. ScopeUnknown means
-	// one is missing, but it isn't known which.
+	// Scope is the one the token is missing, if that's the reason, or several separated
+	// by spaces when it's one of those. ScopeUnknown means one is missing, but it isn't
+	// known which.
 	Scope        string
 	ScopeUnknown bool
 }
 
 func (e *Error) Error() string {
 	switch {
+	case strings.Contains(e.Scope, " "):
+		return fmt.Sprintf("the token for %s is missing one of the scopes %s", e.Host, strings.Join(strings.Fields(e.Scope), ", "))
 	case e.Scope != "":
 		return fmt.Sprintf("the token for %s is missing the scope %s", e.Host, e.Scope)
 	case e.ScopeUnknown:
@@ -117,7 +120,11 @@ func (c *Client) change(ctx context.Context, method, path string, body, out any)
 	return c.send(ctx, request{method: method, scope: "write:jira-work", path: path, body: body, out: out, changes: true})
 }
 
+// agile is the start of a path in Jira Software's API, for boards and sprints.
+const agile = "/rest/agile/1.0/"
+
 type request struct {
+	// path is in the platform API unless it starts with /rest/.
 	method, path string
 	// scope is what a token needs for it, for the error when it doesn't have it.
 	scope string
@@ -137,7 +144,10 @@ func (c *Client) send(ctx context.Context, r request) error {
 			return err
 		}
 	}
-	u := "/rest/api/3/" + r.path
+	u := r.path
+	if !strings.HasPrefix(u, "/rest/") {
+		u = "/rest/api/3/" + u
+	}
 	if len(r.query) > 0 {
 		u += "?" + r.query.Encode()
 	}
