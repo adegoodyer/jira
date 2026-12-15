@@ -8,6 +8,7 @@
 - `jira sprint create`, `start`, `close` and `edit`. `close` can move unfinished issues to another sprint, as Jira's Complete sprint does
 - `jira epic list`, `view`, `add` and `remove`, and `jira issue list --parent`
 - `jira issue view` lists sub-tasks, or an epic's issues
+- `jira issue link` and `unlink`, `watch` and `unwatch`, and `log` for time spent; `jira issue view` shows links, watchers and time
 
 ### Changed
 - `jira issue create --parent` only offers the types that can go there, and picks the sub-task type when it's the only one

@@ -54,7 +54,13 @@ type Detail struct {
 	CommentCount int            `json:"commentCount"`
 	Comments     []Comment      `json:"comments"`
 	// Children are an epic's issues, or an issue's sub-tasks, in the board's order.
-	Children []Issue `json:"children"`
+	Children []Issue     `json:"children"`
+	Links    []IssueLink `json:"links"`
+	Watchers int         `json:"watchers"`
+	// Watching says whether you're one of them.
+	Watching bool `json:"watching"`
+	// Time is nil when nothing's estimated or logged.
+	Time *Time `json:"time"`
 	// Subtasks is how many sub-tasks it has.
 	Subtasks int `json:"-"`
 }
@@ -114,7 +120,13 @@ type apiFields struct {
 			IssueType struct{ HierarchyLevel int }
 		}
 	}
-	Subtasks []json.RawMessage
+	Subtasks   []json.RawMessage
+	IssueLinks []apiLink
+	Watches    struct {
+		WatchCount int
+		IsWatching bool
+	}
+	TimeTracking struct{ OriginalEstimate, RemainingEstimate, TimeSpent string }
 }
 
 // listFields are the ones Issue needs.
@@ -265,7 +277,14 @@ func (c *Client) Issue(ctx context.Context, key string, maxComments int) (*Detai
 	if err != nil {
 		return nil, err
 	}
-	d := &Detail{Issue: issue, Comments: []Comment{}, Children: []Issue{}, Subtasks: len(f.Subtasks)}
+	d := &Detail{Issue: issue, Comments: []Comment{}, Children: []Issue{}, Subtasks: len(f.Subtasks), Links: []IssueLink{},
+		Watchers: f.Watches.WatchCount, Watching: f.Watches.IsWatching}
+	for _, l := range f.IssueLinks {
+		d.Links = append(d.Links, l.link())
+	}
+	if t := f.TimeTracking; t != (struct{ OriginalEstimate, RemainingEstimate, TimeSpent string }{}) {
+		d.Time = &Time{Estimate: t.OriginalEstimate, Remaining: t.RemainingEstimate, Spent: t.TimeSpent}
+	}
 	if d.Description, err = text(f.Description); err != nil {
 		return nil, err
 	}

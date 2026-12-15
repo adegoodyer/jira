@@ -17,7 +17,8 @@ import (
 
 func (a *App) issueCmd() *cobra.Command {
 	return group("issue", "Work with issues", a.issueListCmd(), a.issueViewCmd(), a.issueCreateCmd(),
-		a.issueEditCmd(), a.issueAssignCmd(), a.issueMoveCmd(), a.issueCommentCmd(), a.issueBranchNameCmd(), a.issueStartCmd())
+		a.issueEditCmd(), a.issueAssignCmd(), a.issueMoveCmd(), a.issueCommentCmd(), a.issueBranchNameCmd(), a.issueStartCmd(),
+		a.issueLinkCmd(), a.issueUnlinkCmd(), a.issueWatchCmd(), a.issueUnwatchCmd(), a.issueLogCmd())
 }
 
 type listOptions struct {
@@ -346,7 +347,8 @@ func (a *App) printIssue(d *jira.Detail) {
 	if d.Parent != nil {
 		rows = append(rows, [2]string{"Parent", d.Parent.Key + " " + d.Parent.Summary})
 	}
-	rows = append(rows, [2]string{"Labels", strings.Join(d.Labels, ", ")}, [2]string{"Due", value(d.Due)},
+	rows = append(rows, [2]string{"Labels", strings.Join(d.Labels, ", ")}, [2]string{"Due", value(d.Due)}, [2]string{"Time", timeText(d.Time)},
+		[2]string{"Watchers", watchText(d.Watchers, d.Watching)},
 		[2]string{"Created", term.Age(a.Now(), d.Created)}, [2]string{"Updated", term.Age(a.Now(), d.Updated)})
 	var long [][2]string
 	for _, n := range slices.Sorted(maps.Keys(d.Fields)) {
@@ -396,6 +398,15 @@ func (a *App) printIssue(d *jira.Detail) {
 				{Text: name(i.Assignee)}, {Text: i.Summary}})
 		}
 		a.printf("\n%s\n", st.Bold(fmt.Sprintf("%s, %d of %d done", title, done, len(d.Children))))
+		term.Rows(a.Out, st, a.Width, "  ", rows)
+	}
+	if len(d.Links) > 0 {
+		var rows [][]term.Cell
+		for _, l := range d.Links {
+			rows = append(rows, []term.Cell{{Text: l.Relation, Style: st.Dim}, {Text: l.Key, Style: st.Bold},
+				{Text: l.Status, Style: statusStyle(st, l.StatusCategory)}, {Text: l.Summary}})
+		}
+		a.printf("\n%s\n", st.Bold("Links"))
 		term.Rows(a.Out, st, a.Width, "  ", rows)
 	}
 	if len(d.Comments) == 0 {
