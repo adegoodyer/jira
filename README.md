@@ -17,7 +17,7 @@ APP-42  Bug    In Progress  High      3h ago   Login times out on slow connectio
 APP-57  Story  To Do        Medium    2d ago   Remember the last project
 ```
 
-> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. Links, attachments and the rest are on the [roadmap](docs/design.md#roadmap); `jira api` reaches them already.
+> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. Attachments and the rest are on the [roadmap](docs/design.md#roadmap); `jira api` reaches them already.
 >
 > Not made by or connected with Atlassian. [jira-cli](https://github.com/ankitpokhrel/jira-cli) also installs a command called `jira`; if you have both, the first on your `PATH` wins.
 
@@ -27,6 +27,7 @@ APP-57  Story  To Do        Medium    2d ago   Remember the last project
 - [Change Issues](#change-issues)
   - [Fields](#fields)
   - [Descriptions and Comments](#descriptions-and-comments)
+  - [Links, Watchers and Time](#links-watchers-and-time)
 - [Start Work](#start-work)
 - [Sprints and Boards](#sprints-and-boards)
 - [Epics and Sub-tasks](#epics-and-sub-tasks)
@@ -141,6 +142,19 @@ jira config set field.env "Target environment"      # now -f env=Staging
 - `> **Info:** text` is a panel; Note, Warning, Success and Error work too
 - parts of a description you don't touch stay exactly as they were
 - if a change would lose something Markdown can't hold, such as a mention or an attachment, it stops and says what. `--force` goes ahead
+
+### Links, Watchers and Time
+```sh
+jira issue link ABC-1 blocks ABC-2                  # or "is blocked by", relates, duplicates...
+jira issue unlink ABC-1 ABC-2
+jira issue watch ABC-1 ABC-2                        # --user for someone else
+jira issue unwatch ABC-1
+jira issue log ABC-123 "1h 30m" --comment "Fixed the timeout"
+jira issue log 2h --remaining 1d                    # the issue your git branch names, with a new estimate
+```
+
+- a link reads the way Jira words it, first issue first; enough of the words to tell which will do
+- `issue view` shows links, how many are watching, and the time logged against the estimate
 
 ## Start Work
 ```sh

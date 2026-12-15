@@ -10,11 +10,13 @@ import (
 	"io"
 	"maps"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 const Gateway = "api.atlassian.com"
@@ -172,8 +174,12 @@ func (s *Server) RoundTrip(req *http.Request) (*http.Response, error) {
 			return nil, err
 		}
 		if len(b) > 0 {
-			if err := json.Unmarshal(b, &r.Body); err != nil || req.Header.Get("Content-Type") != "application/json" {
+			var v any
+			if err := json.Unmarshal(b, &v); err != nil || req.Header.Get("Content-Type") != "application/json" {
 				s.t.Errorf("%s %s: bad body %q", req.Method, req.URL.Path, b)
+			}
+			if r.Body, _ = v.(map[string]any); r.Body == nil { // a body that's a lone value, as some endpoints take
+				r.Body = map[string]any{"value": v}
 			}
 		}
 	}
@@ -289,6 +295,8 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 	switch {
 	case rest == "myself":
 		return http.StatusOK, encode(user(site.Me))
+	case rest == "issueLinkType":
+		return http.StatusOK, encode(map[string]any{"issueLinkTypes": linkTypes})
 	case rest == "project/search":
 		start, end := site.page(q.Get("startAt"), q.Get("maxResults"), len(site.Projects))
 		var values []map[string]string
@@ -432,6 +440,9 @@ func (s *Server) write(site *Site, method, path string, body map[string]any) (in
 	s.checkText(body)
 	parts := strings.Split(path, "/")
 	fields, _ := body["fields"].(map[string]any)
+	if parts[0] == "issueLink" {
+		return s.link(site, method, parts, body)
+	}
 	if method == http.MethodPost && path == "issue" {
 		project, _ := fields["project"].(map[string]any)
 		kind, _ := fields["issuetype"].(map[string]any)
@@ -472,6 +483,19 @@ func (s *Server) write(site *Site, method, path string, body map[string]any) (in
 			return code, b
 		}
 		return http.StatusNoContent, nil
+	case "POST watchers", "DELETE watchers":
+		if v, ok := body["value"]; ok && method == http.MethodPost && !slices.ContainsFunc(site.Users, func(u User) bool { return u.ID == v }) {
+			return http.StatusNotFound, encode(map[string]any{"errorMessages": []string{"The user does not exist"}})
+		}
+		return http.StatusNoContent, nil
+	case "POST worklog":
+		if !duration.MatchString(fmt.Sprint(body["timeSpent"])) {
+			return http.StatusBadRequest, encode(map[string]any{"errorMessages": []string{}, "errors": map[string]string{"timeLogged": "Invalid time duration entered."}})
+		}
+		if _, err := time.Parse("2006-01-02T15:04:05.000-0700", fmt.Sprint(body["started"])); err != nil {
+			s.t.Errorf("worklog started %v", body["started"])
+		}
+		return http.StatusCreated, encode(map[string]string{"id": "88"})
 	case "POST comment":
 		if _, ok := body["body"].(map[string]any); !ok {
 			return http.StatusBadRequest, encode(map[string]any{"errorMessages": []string{"Comment body is not valid!"}})
@@ -568,4 +592,32 @@ func encode(v any) []byte {
 		panic(err)
 	}
 	return b
+}
+
+var linkTypes = []map[string]string{
+	{"id": "1", "name": "Blocks", "inward": "is blocked by", "outward": "blocks"},
+	{"id": "2", "name": "Cloners", "inward": "is cloned by", "outward": "clones"},
+	{"id": "3", "name": "Duplicate", "inward": "is duplicated by", "outward": "duplicates"},
+	{"id": "4", "name": "Relates", "inward": "relates to", "outward": "relates to"},
+}
+
+// duration is a time Jira takes, such as 1h 30m or 2d.
+var duration = regexp.MustCompile(`^([0-9]+(\.[0-9]+)?[wdhm] ?)+$`)
+
+// link makes or removes a link between issues.
+func (s *Server) link(site *Site, method string, parts []string, body map[string]any) (int, []byte) {
+	if method == http.MethodDelete && len(parts) == 2 {
+		return http.StatusNoContent, nil
+	}
+	kind, _ := body["type"].(map[string]any)
+	if !slices.ContainsFunc(linkTypes, func(t map[string]string) bool { return t["name"] == kind["name"] }) {
+		return http.StatusNotFound, encode(map[string]any{"errorMessages": []string{"No issue link type with name '" + fmt.Sprint(kind["name"]) + "' found."}})
+	}
+	for _, end := range []string{"inwardIssue", "outwardIssue"} {
+		issue, _ := body[end].(map[string]any)
+		if _, ok := site.Issues[fmt.Sprint(issue["key"])]; !ok {
+			return http.StatusNotFound, encode(map[string]any{"errorMessages": []string{"Issue Does Not Exist"}})
+		}
+	}
+	return http.StatusCreated, nil
 }
