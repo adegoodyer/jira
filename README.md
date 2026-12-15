@@ -122,6 +122,9 @@ jira issue move Done --comment "Shipped in 1.4"     # the issue your git branch 
 jira issue assign ABC-123 me                        # or none, or a name
 jira issue comment ABC-123 "Deployed to **staging**"
 git log -5 --oneline | jira issue comment ABC-123 --file -
+
+jira issue clone ABC-123 --subtasks                 # a copy, linked to it as Jira's Clone does
+jira issue delete ABC-123                           # asks first
 ```
 
 - `move` takes the status you want. If Jira doesn't allow it from here, it says what it does allow
