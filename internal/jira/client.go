@@ -181,22 +181,14 @@ func (c *Client) Raw(ctx context.Context, method, path string, body []byte) (int
 // do sends a request to path on the site's API, waiting and trying again when Jira is
 // busy, if that's safe.
 func (c *Client) do(ctx context.Context, r request, path string, body []byte) (int, []byte, error) {
-	u := "https://" + c.Host
-	if c.Gateway {
-		u = gateway + url.PathEscape(c.CloudID)
-	}
-	u += path
 	for attempt := 0; ; attempt++ {
-		req, err := http.NewRequestWithContext(ctx, r.method, u, bytes.NewReader(body))
+		req, err := c.newRequest(ctx, r.method, path, bytes.NewReader(body))
 		if err != nil {
 			return 0, nil, err
 		}
-		req.SetBasicAuth(c.Email, c.Token)
-		req.Header.Set("Accept", "application/json")
 		if body != nil {
 			req.Header.Set("Content-Type", "application/json")
 		}
-		req.Header.Set("User-Agent", c.UserAgent)
 		resp, err := c.HTTP.Do(req)
 		if err != nil {
 			return 0, nil, r.unsure(err)
@@ -219,6 +211,22 @@ func (c *Client) do(ctx context.Context, r request, path string, body []byte) (i
 		}
 		return resp.StatusCode, answer, nil
 	}
+}
+
+// newRequest makes a request to path on the site's API, logged in.
+func (c *Client) newRequest(ctx context.Context, method, path string, body io.Reader) (*http.Request, error) {
+	u := "https://" + c.Host
+	if c.Gateway {
+		u = gateway + url.PathEscape(c.CloudID)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, u+path, body)
+	if err != nil {
+		return nil, err
+	}
+	req.SetBasicAuth(c.Email, c.Token)
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", c.UserAgent)
+	return req, nil
 }
 
 // unsure is for a connection that failed, when there's no telling how far it got.

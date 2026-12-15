@@ -60,7 +60,8 @@ type Detail struct {
 	// Watching says whether you're one of them.
 	Watching bool `json:"watching"`
 	// Time is nil when nothing's estimated or logged.
-	Time *Time `json:"time"`
+	Time        *Time        `json:"time"`
+	Attachments []Attachment `json:"attachments"`
 	// Subtasks is how many sub-tasks it has.
 	Subtasks int `json:"-"`
 }
@@ -127,6 +128,7 @@ type apiFields struct {
 		IsWatching bool
 	}
 	TimeTracking struct{ OriginalEstimate, RemainingEstimate, TimeSpent string }
+	Attachment   []apiAttachment
 }
 
 // listFields are the ones Issue needs.
@@ -281,6 +283,10 @@ func (c *Client) Issue(ctx context.Context, key string, maxComments int) (*Detai
 		Watchers: f.Watches.WatchCount, Watching: f.Watches.IsWatching}
 	for _, l := range f.IssueLinks {
 		d.Links = append(d.Links, l.link())
+	}
+	d.Attachments = []Attachment{}
+	for _, at := range f.Attachment {
+		d.Attachments = append(d.Attachments, at.attachment())
 	}
 	if t := f.TimeTracking; t != (struct{ OriginalEstimate, RemainingEstimate, TimeSpent string }{}) {
 		d.Time = &Time{Estimate: t.OriginalEstimate, Remaining: t.RemainingEstimate, Spent: t.TimeSpent}

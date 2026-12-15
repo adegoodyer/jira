@@ -17,7 +17,7 @@ APP-42  Bug    In Progress  High      3h ago   Login times out on slow connectio
 APP-57  Story  To Do        Medium    2d ago   Remember the last project
 ```
 
-> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. Attachments and the rest are on the [roadmap](docs/design.md#roadmap); `jira api` reaches them already.
+> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. Projects, fields and workflows are on the [roadmap](docs/design.md#roadmap); `jira api` reaches them already.
 >
 > Not made by or connected with Atlassian. [jira-cli](https://github.com/ankitpokhrel/jira-cli) also installs a command called `jira`; if you have both, the first on your `PATH` wins.
 
@@ -28,6 +28,7 @@ APP-57  Story  To Do        Medium    2d ago   Remember the last project
   - [Fields](#fields)
   - [Descriptions and Comments](#descriptions-and-comments)
   - [Links, Watchers and Time](#links-watchers-and-time)
+  - [Attachments](#attachments)
 - [Start Work](#start-work)
 - [Sprints and Boards](#sprints-and-boards)
 - [Epics and Sub-tasks](#epics-and-sub-tasks)
@@ -155,6 +156,17 @@ jira issue log 2h --remaining 1d                    # the issue your git branch 
 
 - a link reads the way Jira words it, first issue first; enough of the words to tell which will do
 - `issue view` shows links, how many are watching, and the time logged against the estimate
+
+### Attachments
+```sh
+jira issue attach ABC-123 screenshot.png app.log
+kubectl logs deploy/api | jira issue attach ABC-123 - --name api.log
+jira issue download ABC-123 screenshot.png          # or --all, into --dir
+jira issue detach ABC-123 old-screenshot.png        # asks first
+```
+
+- by name, or by ID when two share a name; `issue view` lists them
+- a download never replaces a file that's there unless you add `--clobber`, and only the attachment's name is used, never a path in it
 
 ## Start Work
 ```sh

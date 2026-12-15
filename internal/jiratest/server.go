@@ -5,10 +5,13 @@ package jiratest
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
 	"maps"
+	"mime"
+	"mime/multipart"
 	"net/http"
 	"regexp"
 	"slices"
@@ -79,6 +82,12 @@ type Site struct {
 	Sprints     []Sprint
 	// Moved are the issues put in each sprint, by ID; 0 is the backlog.
 	Moved map[int][]string
+	// Files are the attachments' contents, by ID. Their names and sizes are in the
+	// issues' fields.
+	Files map[string]string
+	// UploadLimit is the largest attachment the site takes: 1 MiB unless set, and
+	// none when it's negative.
+	UploadLimit int64
 }
 
 type Board struct {
@@ -173,7 +182,12 @@ func (s *Server) RoundTrip(req *http.Request) (*http.Response, error) {
 		if err != nil {
 			return nil, err
 		}
-		if len(b) > 0 {
+		if req.ContentLength >= 0 && int64(len(b)) != req.ContentLength {
+			s.t.Errorf("%s %s: said %d bytes, sent %d", req.Method, req.URL.Path, req.ContentLength, len(b))
+		}
+		if strings.HasPrefix(req.Header.Get("Content-Type"), "multipart/form-data") {
+			r.Body = s.upload(req, b)
+		} else if len(b) > 0 {
 			var v any
 			if err := json.Unmarshal(b, &v); err != nil || req.Header.Get("Content-Type") != "application/json" {
 				s.t.Errorf("%s %s: bad body %q", req.Method, req.URL.Path, b)
@@ -295,6 +309,18 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 	switch {
 	case rest == "myself":
 		return http.StatusOK, encode(user(site.Me))
+	case rest == "attachment/meta":
+		limit := cmp.Or(site.UploadLimit, 1<<20)
+		return http.StatusOK, encode(map[string]any{"enabled": limit > 0, "uploadLimit": max(limit, 0)})
+	case strings.HasPrefix(rest, "attachment/content/"):
+		if q.Get("redirect") != "false" {
+			s.t.Errorf("download without redirect=false: %s", req.URL)
+		}
+		content, ok := site.Files[strings.TrimPrefix(rest, "attachment/content/")]
+		if !ok {
+			return http.StatusNotFound, encode(map[string]any{"errorMessages": []string{"The attachment with id does not exist"}})
+		}
+		return http.StatusOK, []byte(content)
 	case rest == "issueLinkType":
 		return http.StatusOK, encode(map[string]any{"issueLinkTypes": linkTypes})
 	case rest == "project/search":
@@ -443,6 +469,13 @@ func (s *Server) write(site *Site, method, path string, body map[string]any) (in
 	if parts[0] == "issueLink" {
 		return s.link(site, method, parts, body)
 	}
+	if parts[0] == "attachment" && method == http.MethodDelete {
+		if _, ok := site.Files[parts[1]]; !ok {
+			return http.StatusNotFound, nil
+		}
+		delete(site.Files, parts[1])
+		return http.StatusNoContent, nil
+	}
 	if method == http.MethodPost && path == "issue" {
 		project, _ := fields["project"].(map[string]any)
 		kind, _ := fields["issuetype"].(map[string]any)
@@ -488,6 +521,21 @@ func (s *Server) write(site *Site, method, path string, body map[string]any) (in
 			return http.StatusNotFound, encode(map[string]any{"errorMessages": []string{"The user does not exist"}})
 		}
 		return http.StatusNoContent, nil
+	case "POST attachments":
+		f, _ := body["file"].(map[string]any)
+		if f == nil {
+			return http.StatusBadRequest, encode(map[string]any{"errorMessages": []string{"No file"}})
+		}
+		if int64(len(fmt.Sprint(f["content"]))) > cmp.Or(site.UploadLimit, 1<<20) {
+			return http.StatusRequestEntityTooLarge, nil
+		}
+		id := strconv.Itoa(900 + len(site.Files))
+		if site.Files == nil {
+			site.Files = map[string]string{}
+		}
+		site.Files[id] = fmt.Sprint(f["content"])
+		return http.StatusOK, encode([]map[string]any{{"id": id, "filename": f["name"], "size": len(site.Files[id]),
+			"mimeType": "application/octet-stream", "created": "2026-12-14T12:00:00.000+0000"}})
 	case "POST worklog":
 		if !duration.MatchString(fmt.Sprint(body["timeSpent"])) {
 			return http.StatusBadRequest, encode(map[string]any{"errorMessages": []string{}, "errors": map[string]string{"timeLogged": "Invalid time duration entered."}})
@@ -620,4 +668,30 @@ func (s *Server) link(site *Site, method string, parts []string, body map[string
 		}
 	}
 	return http.StatusCreated, nil
+}
+
+// upload reads a file sent as Jira takes one, as the body {"file": {"name", "content"}}.
+func (s *Server) upload(req *http.Request, b []byte) map[string]any {
+	if req.Header.Get("X-Atlassian-Token") != "no-check" {
+		s.t.Errorf("upload without X-Atlassian-Token: no-check, which Jira refuses")
+	}
+	_, params, err := mime.ParseMediaType(req.Header.Get("Content-Type"))
+	if err != nil {
+		s.t.Errorf("upload: %v", err)
+		return nil
+	}
+	form, err := multipart.NewReader(bytes.NewReader(b), params["boundary"]).ReadForm(1 << 20)
+	if err != nil || len(form.File["file"]) != 1 {
+		s.t.Errorf("upload: %v, %v", err, form)
+		return nil
+	}
+	fh := form.File["file"][0]
+	f, err := fh.Open()
+	if err != nil {
+		s.t.Errorf("upload: %v", err)
+		return nil
+	}
+	defer func() { _ = f.Close() }()
+	content, _ := io.ReadAll(f)
+	return map[string]any{"file": map[string]any{"name": fh.Filename, "content": string(content)}}
 }

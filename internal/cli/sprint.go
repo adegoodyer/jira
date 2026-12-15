@@ -417,12 +417,15 @@ func (s *session) issues(ctx context.Context, args []string) (*jira.Client, []st
 }
 
 // keyList names a few issues, or counts more.
-func keyList(keys []string) string {
-	switch n := len(keys); {
+func keyList(keys []string) string { return listOf(keys, "issue") }
+
+// listOf names a few things, or counts more of them.
+func listOf(names []string, noun string) string {
+	switch n := len(names); {
 	case n > 3:
-		return plural(n, "issue")
+		return plural(n, noun)
 	case n > 1:
-		return strings.Join(keys[:n-1], ", ") + " and " + keys[n-1]
+		return strings.Join(names[:n-1], ", ") + " and " + names[n-1]
 	}
-	return keys[0]
+	return names[0]
 }
