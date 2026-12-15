@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/http"
 	"slices"
 	"strconv"
@@ -15,8 +16,9 @@ import (
 )
 
 func (a *App) sprintCmd() *cobra.Command {
-	return group("sprint", "See sprints, and move issues into and out of them",
-		a.sprintListCmd(), a.sprintViewCmd(), a.sprintAddCmd(), a.sprintRemoveCmd())
+	return group("sprint", "Plan sprints, and move issues into and out of them",
+		a.sprintListCmd(), a.sprintViewCmd(), a.sprintAddCmd(), a.sprintRemoveCmd(),
+		a.sprintCreateCmd(), a.sprintStartCmd(), a.sprintCloseCmd(), a.sprintEditCmd())
 }
 
 const sprintArg = `<sprint> is its ID, its name or part of it, active, or next for the first future
@@ -220,10 +222,8 @@ func (a *App) dates(sp jira.Sprint) string {
 	case "active":
 		if left := sp.End.Sub(a.Now()); left < 0 {
 			out += ", ended " + term.Age(a.Now(), *sp.End)
-		} else if days := int(left.Hours() / 24); days == 0 {
-			out += ", its last day"
 		} else {
-			out += ", " + plural(days, "day") + " left"
+			out += ", " + plural(int(math.Ceil(left.Hours()/24)), "day") + " left" // as Jira counts them
 		}
 	case "closed":
 		if sp.Completed != nil {

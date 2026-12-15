@@ -172,3 +172,51 @@ func agilePages[T any](ctx context.Context, c *Client, scope, path string, q url
 		}
 	}
 }
+
+// SprintChange is what to change about a sprint. nil leaves something as it is, and
+// an empty Goal clears it.
+type SprintChange struct {
+	Name, Goal *string
+	Start, End *time.Time
+	// State is active to start the sprint, or closed to close it.
+	State string
+}
+
+func (ch SprintChange) body() map[string]any {
+	out := map[string]any{}
+	if ch.Name != nil {
+		out["name"] = *ch.Name
+	}
+	if ch.Goal != nil {
+		out["goal"] = *ch.Goal
+	}
+	if ch.Start != nil {
+		out["startDate"] = apiDate(*ch.Start)
+	}
+	if ch.End != nil {
+		out["endDate"] = apiDate(*ch.End)
+	}
+	if ch.State != "" {
+		out["state"] = ch.State
+	}
+	return out
+}
+
+func apiDate(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") }
+
+// CreateSprint makes a future sprint on a board.
+func (c *Client) CreateSprint(ctx context.Context, board int, ch SprintChange) (Sprint, error) {
+	body := ch.body()
+	body["originBoardId"] = board
+	var out apiSprint
+	err := c.send(ctx, request{method: http.MethodPost, scope: scopeSprintWrite, path: agile + "sprint", body: body, out: &out, changes: true})
+	return c.sprint(out), err
+}
+
+// UpdateSprint changes only what ch has. A closed sprint's name and goal are all that
+// can change, and only a future sprint can start, and only an active one close.
+func (c *Client) UpdateSprint(ctx context.Context, id int, ch SprintChange) (Sprint, error) {
+	var out apiSprint
+	err := c.send(ctx, request{method: http.MethodPost, scope: scopeSprintWrite, path: agile + "sprint/" + strconv.Itoa(id), body: ch.body(), out: &out, changes: true})
+	return c.sprint(out), err
+}

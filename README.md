@@ -72,14 +72,14 @@ jira completion bash > ~/.local/share/bash-completion/completions/jira
 
    For sprints and boards, also these. Without them the rest still works, and `jira sprint` and `jira board` name the one that's missing:
 
-   | Scope                             | For                                 |
-   | --------------------------------- | ----------------------------------- |
-   | `read:board-scope:jira-software`  | boards                              |
-   | `read:project:jira`               | finding a project's boards          |
-   | `read:issue-details:jira`         | a board by its ID                   |
-   | `read:sprint:jira-software`       | sprints                             |
-   | `write:sprint:jira-software`      | moving issues into a sprint         |
-   | `write:board-scope:jira-software` | moving issues back to the backlog   |
+   | Scope                             | For                                                      |
+   | --------------------------------- | -------------------------------------------------------- |
+   | `read:board-scope:jira-software`  | boards                                                   |
+   | `read:project:jira`               | finding a project's boards                               |
+   | `read:issue-details:jira`         | a board by its ID                                        |
+   | `read:sprint:jira-software`       | sprints                                                  |
+   | `write:sprint:jira-software`      | making and changing sprints, and moving issues into them |
+   | `write:board-scope:jira-software` | moving issues back to the backlog                        |
 
 3. Log in with it:
 
@@ -162,7 +162,7 @@ jira config set branch "{key}-{summary}" --global
 ```
 $ jira sprint view
 APP Sprint 12  active
-2026-12-07 to 2026-12-21, 6 days left
+2026-12-07 to 2026-12-21, 7 days left
 Goal: Ship the new login
 https://example.atlassian.net/secure/RapidBoard.jspa?rapidView=12
 
@@ -180,6 +180,11 @@ jira sprint add next ABC-123 ABC-124      # move issues into a sprint
 jira sprint add active                    # the issue your git branch names
 jira sprint remove ABC-123                # back to the backlog
 
+jira sprint create --start 2027-01-04 --length 2w   # named after the last: ABC Sprint 8
+jira sprint start                         # the next one; asks first
+jira sprint close --unfinished next       # unfinished issues go to the next sprint, or the backlog
+jira sprint edit --goal "Ship the login"
+
 jira board list
 jira board view --web
 ```
@@ -187,6 +192,7 @@ jira board view --web
 - the board is the current project's. If it has several, pick one with `--board`, or `jira config set board <board>`
 - a sprint's ID needs no board: IDs are unique on a site
 - piped, `jira sprint view` prints its issues as `jira issue list` does
+- `start` and `close` can't be undone, so they ask first; `--yes` skips that, and scripts need it
 
 ## What Needs You
 ```

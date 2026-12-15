@@ -5,6 +5,7 @@
 ### Added
 - `jira sprint list`, `view`, `add` and `remove`: see a sprint's issues, and move issues into a sprint or back to the backlog
 - `jira board list` and `view`, and `jira config set board` for a project with several boards
+- `jira sprint create`, `start`, `close` and `edit`. `close` can move unfinished issues to another sprint, as Jira's Complete sprint does
 
 ## [0.1.0] - 2026-12-15
 

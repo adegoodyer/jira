@@ -54,7 +54,7 @@ func sprintIssues(site *jiratest.Site) *jiratest.Site {
 func TestSprintViewTheActiveOne(t *testing.T) {
 	e := newEnv(t, sprintIssues(acme())).login("acme").tty()
 	r := e.ok("sprint", "view", "-p", "APP")
-	has(t, r.out, "APP Sprint 2", "active", "2026-12-07 to 2026-12-21, 6 days left", "Goal: Ship login",
+	has(t, r.out, "APP Sprint 2", "active", "2026-12-07 to 2026-12-21, 7 days left", "Goal: Ship login",
 		"RapidBoard.jspa?rapidView=1", "ASSIGNEE", "APP-1", "Login times out", "APP-3",
 		"1 to do, 1 in progress, 1 done")
 	if got := jql(e); got != "sprint = 2 ORDER BY Rank ASC" {
