@@ -2,6 +2,7 @@ package jira
 
 import (
 	"context"
+	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
@@ -157,4 +158,54 @@ func (c *Client) Project(ctx context.Context, key string) (*ProjectDetail, error
 		d.Components = append(d.Components, comp)
 	}
 	return d, nil
+}
+
+const scopeJiraAdmin = "manage:jira-configuration"
+
+// NewProject is what a new project starts with.
+type NewProject struct {
+	Key, Name, Description string
+	// Template is the key of one of Jira's project templates, and Type the kind of
+	// project it makes, such as software.
+	Template, Type string
+	// Lead is an account ID.
+	Lead string
+}
+
+func (c *Client) CreateProject(ctx context.Context, p NewProject) error {
+	body := map[string]any{"key": p.Key, "name": p.Name, "projectTemplateKey": p.Template, "projectTypeKey": p.Type, "leadAccountId": p.Lead}
+	if p.Description != "" {
+		body["description"] = p.Description
+	}
+	return c.send(ctx, request{method: http.MethodPost, scope: scopeJiraAdmin, path: "project", body: body, changes: true})
+}
+
+// ProjectChange is what to change about a project; nil leaves something as it is.
+type ProjectChange struct {
+	Name, Description, Lead *string
+}
+
+func (c *Client) EditProject(ctx context.Context, key string, ch ProjectChange) error {
+	body := map[string]any{}
+	if ch.Name != nil {
+		body["name"] = *ch.Name
+	}
+	if ch.Description != nil {
+		body["description"] = *ch.Description
+	}
+	if ch.Lead != nil {
+		body["leadAccountId"] = *ch.Lead
+	}
+	return c.send(ctx, request{method: http.MethodPut, scope: "manage:jira-project", path: "project/" + url.PathEscape(key), body: body, changes: true})
+}
+
+// DeleteProject moves a project to the trash, from which it can be restored for 60 days.
+func (c *Client) DeleteProject(ctx context.Context, key string) error {
+	return c.send(ctx, request{method: http.MethodDelete, scope: scopeJiraAdmin,
+		path: "project/" + url.PathEscape(key) + "?enableUndo=true", changes: true})
+}
+
+// RestoreProject brings a project back from the trash.
+func (c *Client) RestoreProject(ctx context.Context, key string) error {
+	return c.send(ctx, request{method: http.MethodPost, scope: scopeJiraAdmin, path: "project/" + url.PathEscape(key) + "/restore", changes: true})
 }

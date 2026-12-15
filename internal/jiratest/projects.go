@@ -1,6 +1,7 @@
 package jiratest
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -213,4 +214,89 @@ func (site *Site) changeVersion(v *Version, body map[string]any) (int, []byte) {
 		v.ToDo, v.InProgress = 0, 0
 	}
 	return 0, nil
+}
+
+// Templates are the project templates the fake knows, and the type each makes.
+var Templates = map[string]string{
+	"com.pyxis.greenhopper.jira:gh-simplified-agility-scrum":     "software",
+	"com.pyxis.greenhopper.jira:gh-simplified-agility-kanban":    "software",
+	"com.pyxis.greenhopper.jira:gh-simplified-scrum-classic":     "software",
+	"com.pyxis.greenhopper.jira:gh-simplified-kanban-classic":    "software",
+	"com.pyxis.greenhopper.jira:gh-simplified-basic":             "software",
+	"com.atlassian.servicedesk:simplified-it-service-management": "service_desk",
+}
+
+var projectKey = regexp.MustCompile(`^[A-Z][A-Z0-9]+$`)
+
+func fieldErrors(errs map[string]string) (int, []byte) {
+	return http.StatusBadRequest, encode(map[string]any{"errorMessages": []string{}, "errors": errs})
+}
+
+// projectAdmin makes, changes, deletes and restores projects.
+func (s *Server) projectAdmin(site *Site, method string, parts []string, q url.Values, body map[string]any) (int, []byte) {
+	str := func(k string) string { v, _ := body[k].(string); return v }
+	switch {
+	case method == http.MethodPost && len(parts) == 1:
+		key, name := str("key"), str("name")
+		switch {
+		case !projectKey.MatchString(key):
+			return fieldErrors(map[string]string{"projectKey": "Project keys must start with an uppercase letter, followed by one or more uppercase alphanumeric characters."})
+		case slices.Contains(site.Projects, key) || slices.Contains(site.Trash, key):
+			return fieldErrors(map[string]string{"projectKey": "Project '" + key + "' uses this project key."})
+		case Templates[str("projectTemplateKey")] != str("projectTypeKey"):
+			return fieldErrors(map[string]string{"projectType": "An invalid project type was specified."})
+		case !slices.ContainsFunc(site.Users, func(u User) bool { return u.ID == str("leadAccountId") }) && site.Me.ID != str("leadAccountId"):
+			return fieldErrors(map[string]string{"projectLead": "You must specify a valid project lead."})
+		}
+		for k := range site.ProjectInfo {
+			if strings.Contains(site.ProjectInfo[k], `"name":`+string(encode(name))) {
+				return fieldErrors(map[string]string{"projectName": "A project with that name already exists."})
+			}
+		}
+		site.Projects = append(site.Projects, key)
+		if site.ProjectInfo == nil {
+			site.ProjectInfo = map[string]string{}
+		}
+		style := "classic"
+		if strings.Contains(str("projectTemplateKey"), "agility") {
+			style = "next-gen"
+		}
+		site.ProjectInfo[key] = string(encode(map[string]any{"id": site.projectID(key), "key": key, "name": name, "style": style,
+			"projectTypeKey": str("projectTypeKey"), "description": str("description"), "lead": map[string]string{"accountId": str("leadAccountId")}}))
+		return http.StatusCreated, encode(map[string]any{"id": site.projectID(key), "key": key})
+	case !slices.Contains(site.Projects, parts[1]) && (len(parts) != 3 || !slices.Contains(site.Trash, parts[1])):
+		return http.StatusNotFound, encode(map[string]any{"errorMessages": []string{"No project could be found with key '" + parts[1] + "'."}})
+	case method == http.MethodPut && len(parts) == 2:
+		var info map[string]any
+		_ = json.Unmarshal(site.project(s.t, parts[1]), &info)
+		for in, out := range map[string]string{"name": "name", "description": "description"} {
+			if v, ok := body[in]; ok {
+				info[out] = v
+			}
+		}
+		if v, ok := body["leadAccountId"]; ok {
+			info["lead"] = map[string]any{"accountId": v}
+		}
+		if site.ProjectInfo == nil {
+			site.ProjectInfo = map[string]string{}
+		}
+		site.ProjectInfo[parts[1]] = string(encode(info))
+		return http.StatusOK, encode(info)
+	case method == http.MethodDelete && len(parts) == 2:
+		if q.Get("enableUndo") != "true" {
+			s.t.Errorf("a project deleted for good")
+		}
+		site.Projects = slices.DeleteFunc(site.Projects, func(k string) bool { return k == parts[1] })
+		site.Trash = append(site.Trash, parts[1])
+		return http.StatusNoContent, nil
+	case method == http.MethodPost && len(parts) == 3 && parts[2] == "restore":
+		if !slices.Contains(site.Trash, parts[1]) {
+			return badRequest("The project " + parts[1] + " isn't in the trash or archived.")
+		}
+		site.Trash = slices.DeleteFunc(site.Trash, func(k string) bool { return k == parts[1] })
+		site.Projects = append(site.Projects, parts[1])
+		return http.StatusOK, site.project(s.t, parts[1])
+	}
+	s.t.Errorf("unexpected change: %s %s", method, strings.Join(parts, "/"))
+	return http.StatusNotFound, nil
 }
