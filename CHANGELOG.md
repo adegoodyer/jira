@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
 ### Added
 - `jira sprint list`, `view`, `add` and `remove`: see a sprint's issues, and move issues into a sprint or back to the backlog
 - `jira board list` and `view`, and `jira config set board` for a project with several boards
@@ -14,6 +16,7 @@
 
 ### Changed
 - `jira issue create --parent` only offers the types that can go there, and picks the sub-task type when it's the only one
+- `jira board` and `jira sprint` need more scopes on a token with scopes: see [Log in](https://github.com/adegoodyer/jira#log-in). The rest works without them
 
 ## [0.1.0] - 2026-12-15
 
