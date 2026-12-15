@@ -20,6 +20,7 @@ APP-57  Story  To Do        Medium    2d ago   Remember the last project
   - [Fields](#fields)
   - [Descriptions and Comments](#descriptions-and-comments)
 - [Start Work](#start-work)
+- [What Needs You](#what-needs-you)
 - [Default Project](#default-project)
 - [Several Sites](#several-sites)
 - [Scripts and CI](#scripts-and-ci)
@@ -126,6 +127,28 @@ To make branches some other way, or name them differently:
 jira config set branch-command "git switch -c {branch} origin/main"   # for this repository
 jira config set branch "{key}-{summary}" --global
 ```
+
+## What Needs You
+```
+$ jira status
+In progress
+  APP-42  In Progress  3h ago  Login times out on slow connections
+
+Up next, in the sprint
+  APP-57  Medium  Remember the last project
+
+Needs attention
+  APP-31  overdue by 2 days  Renew the certificate
+
+Changed in the last day
+  APP-12  Bob Stone  1h ago  Search is slow
+```
+
+- every site you're logged in to; `--site` or `--project` for one
+- up next is your to-dos in an open sprint, or your most important ones when there's no sprint
+- needs attention is overdue, due within 3 days, or flagged
+- changed is what you reported or watch, and someone else changed but you didn't
+- each issue is shown once; `--json` for scripts
 
 ## Default Project
 ```sh

@@ -196,10 +196,24 @@ func (c *Client) checkJQL(ctx context.Context, jql string) error {
 	}
 	for _, q := range out.Queries {
 		if len(q.Errors) > 0 {
-			return errors.New(strings.Join(q.Errors, "\n"))
+			return &QueryError{q.Errors}
 		}
 	}
 	return nil
+}
+
+// QueryError is what's wrong with a query that Jira could read, such as a field it doesn't have.
+type QueryError struct{ Problems []string }
+
+func (e *QueryError) Error() string { return strings.Join(e.Problems, "\n") }
+
+// IsQueryError says whether a search failed because of the query, and not because of
+// the login, the connection or Jira.
+func IsQueryError(err error) bool {
+	if _, ok := errors.AsType[*QueryError](err); ok {
+		return true
+	}
+	return IsStatus(err, http.StatusBadRequest)
 }
 
 // Issue reads one issue, with its newest comments, oldest first. maxComments of -1 means all of them.
