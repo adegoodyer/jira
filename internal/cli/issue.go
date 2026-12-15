@@ -17,7 +17,7 @@ import (
 
 func (a *App) issueCmd() *cobra.Command {
 	return group("issue", "Work with issues", a.issueListCmd(), a.issueViewCmd(), a.issueCreateCmd(),
-		a.issueEditCmd(), a.issueAssignCmd(), a.issueMoveCmd(), a.issueCommentCmd())
+		a.issueEditCmd(), a.issueAssignCmd(), a.issueMoveCmd(), a.issueCommentCmd(), a.issueBranchNameCmd(), a.issueStartCmd())
 }
 
 type listOptions struct {

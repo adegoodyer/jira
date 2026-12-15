@@ -81,7 +81,9 @@ type Type struct {
 // Transition is one way out of an issue's status.
 type Transition struct {
 	ID, Name, To string
-	Fields       map[string]string
+	// Category is the new status's: new, indeterminate or done.
+	Category string
+	Fields   map[string]string
 }
 
 // Request is one request the fake received.
@@ -301,7 +303,7 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 		case "transitions":
 			out := []any{}
 			for _, tr := range site.Transitions {
-				t := map[string]any{"id": tr.ID, "name": tr.Name, "to": map[string]string{"name": tr.To}}
+				t := map[string]any{"id": tr.ID, "name": tr.Name, "to": map[string]any{"name": tr.To, "statusCategory": map[string]string{"key": tr.Category}}}
 				if q.Get("expand") == "transitions.fields" {
 					t["fields"] = rawFields(s.t, tr.Fields)
 				}

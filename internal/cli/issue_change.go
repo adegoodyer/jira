@@ -330,6 +330,12 @@ func (a *App) issueMove(ctx context.Context, args []string, comment string, give
 		return err
 	}
 
+	return a.moveTo(ctx, s, c, key, now.Status, t, given, comment)
+}
+
+// moveTo makes a transition, asking for or checking the fields it needs.
+func (a *App) moveTo(ctx context.Context, s *session, c *jira.Client, key, from string, t *jira.Transition, given []string, comment string) error {
+	var err error
 	needsComment := slices.ContainsFunc(t.Fields, func(f jira.Field) bool { return f.ID == "comment" })
 	if comment == "" && slices.ContainsFunc(t.Fields, func(f jira.Field) bool { return f.ID == "comment" && f.Required }) {
 		if a.Prompt == nil {
@@ -360,7 +366,7 @@ func (a *App) issueMove(ctx context.Context, args []string, comment string, give
 	if err := c.Move(ctx, key, t.ID, change); err != nil {
 		return fields.named(err)
 	}
-	a.done("%s moved from %s to %s", key, now.Status, t.To)
+	a.done("%s moved from %s to %s", key, from, t.To)
 	if body != nil && !needsComment {
 		if _, err := c.Comment(ctx, key, body); err != nil {
 			return errorf("it moved, but the comment wasn't added: %w", explain(err))

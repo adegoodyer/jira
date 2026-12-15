@@ -157,6 +157,19 @@ func (e *env) branch(name string) *env {
 	return e
 }
 
+// git runs git in the working directory and returns what it printed.
+func (e *env) git(args ...string) string {
+	e.t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = e.dir
+	cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
+	b, err := cmd.CombinedOutput()
+	if err != nil {
+		e.t.Fatalf("git %v: %v: %s", args, err, b)
+	}
+	return strings.TrimSpace(string(b))
+}
+
 func (r result) fails(t *testing.T, code int, parts ...string) {
 	t.Helper()
 	if r.code != code {

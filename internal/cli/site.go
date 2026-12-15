@@ -192,12 +192,10 @@ func (s *session) refresh(ctx context.Context) error {
 
 // project is the one to work in: --project, then this repository's, then the default.
 func (s *session) project(ctx context.Context) string {
-	for _, p := range []string{s.app.projectFlag, s.app.repo().Get(ctx, "project"), s.cfg.DefaultProject} {
-		if p != "" {
-			return strings.ToUpper(p)
-		}
+	if p := s.app.projectFlag; p != "" {
+		return strings.ToUpper(p)
 	}
-	return ""
+	return strings.ToUpper(s.setting(ctx, "project"))
 }
 
 var (

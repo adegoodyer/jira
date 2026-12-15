@@ -21,6 +21,8 @@
 | Markdown in and out | nobody writes Atlassian Document Format by hand. An edit that would lose something stops unless forced |
 | An edit keeps every block of a description that's still the same | so changing one line can't damage a mention or an attachment elsewhere |
 | Fields are set by name, and checked against what the issue really has | IDs differ between sites, and which fields exist differs between projects |
+| `start` prefers a status called In Progress | most workflows have others that count as in progress, such as In Review, and these come later |
+| `start` checks everything before changing anything | a branch name git would refuse, or a choice of status, shouldn't leave the issue half started |
 | You name the status you want, not the transition | and it never goes through others to get there, as that can notify people |
 | Risky changes ask first | `--yes` skips it, and scripts need it. Deleting a project or field means typing its name |
 | Workflows are edited as files | export, diff, validate, apply: there's too much in one for flags |
@@ -29,7 +31,7 @@
 1. **Issues**
    - ✅ `auth`, `config`, `issue list`, `issue view`
    - ✅ `issue create`, `edit`, `assign`, `move`, `comment`
-   - `issue branch-name`, and `issue start`: assign to you, move to in progress, then run your branch command (`git switch -c {branch}` by default)
+   - ✅ `issue branch-name`, and `issue start`: assign to you, move to In Progress, then make the branch with git or your own command
    - `status`: what needs you today, on every site
    - `api`
 2. **Planning:** sprints, boards, epics, sub-tasks, links, attachments, watchers, time logging, clone, delete

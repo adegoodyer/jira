@@ -151,15 +151,20 @@ func (c *Client) Assign(ctx context.Context, key, id string) error {
 // Transition is a way from an issue's status to another.
 type Transition struct {
 	ID, Name, To string
-	Fields       []Field
+	// Category is the new status's: todo, in-progress or done.
+	Category string
+	Fields   []Field
 }
 
 func (c *Client) Transitions(ctx context.Context, key string) ([]Transition, error) {
 	var in struct {
 		Transitions []struct {
 			ID, Name string
-			To       named
-			Fields   map[string]apiField
+			To       struct {
+				Name           string
+				StatusCategory struct{ Key string }
+			}
+			Fields map[string]apiField
 		}
 	}
 	q := url.Values{"expand": {"transitions.fields"}}
@@ -168,7 +173,7 @@ func (c *Client) Transitions(ctx context.Context, key string) ([]Transition, err
 	}
 	var out []Transition
 	for _, t := range in.Transitions {
-		out = append(out, Transition{t.ID, t.Name, t.To.Name, fieldList(t.Fields)})
+		out = append(out, Transition{t.ID, t.Name, t.To.Name, category(t.To.StatusCategory.Key), fieldList(t.Fields)})
 	}
 	return out, nil
 }
@@ -193,19 +198,34 @@ func (c *Client) Comment(ctx context.Context, key string, body json.RawMessage) 
 
 // Source is the part of an issue that's edited as text, with the description as Jira keeps it.
 type Source struct {
-	Summary     string
-	Status      string
-	Description json.RawMessage
+	Summary        string
+	Type           string
+	Status         string
+	StatusCategory string
+	Assignee       *User
+	Description    json.RawMessage
 }
 
 func (c *Client) Source(ctx context.Context, key string) (Source, error) {
 	var in struct {
 		Fields struct {
-			Summary     string
-			Status      named
+			Summary   string
+			IssueType named
+			Status    struct {
+				Name           string
+				StatusCategory struct{ Key string }
+			}
+			Assignee    *apiUser
 			Description json.RawMessage
 		}
 	}
-	err := c.get(ctx, "read:jira-work", "issue/"+url.PathEscape(key), url.Values{"fields": {"summary,status,description"}}, &in)
-	return Source{in.Fields.Summary, in.Fields.Status.Name, in.Fields.Description}, err
+	q := url.Values{"fields": {"summary,issuetype,status,assignee,description"}}
+	err := c.get(ctx, "read:jira-work", "issue/"+url.PathEscape(key), q, &in)
+	f := in.Fields
+	out := Source{f.Summary, f.IssueType.Name, f.Status.Name, category(f.Status.StatusCategory.Key), nil, f.Description}
+	if f.Assignee != nil {
+		u := f.Assignee.user()
+		out.Assignee = &u
+	}
+	return out, err
 }
