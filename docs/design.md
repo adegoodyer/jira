@@ -23,6 +23,8 @@
 | Fields are set by name, and checked against what the issue really has | IDs differ between sites, and which fields exist differs between projects |
 | `start` prefers a status called In Progress | most workflows have others that count as in progress, such as In Review, and these come later |
 | `start` checks everything before changing anything | a branch name git would refuse, or a choice of status, shouldn't leave the issue half started |
+| `status` shows each issue once, in the first part it's in | in progress and overdue is overdue; the same issue twice is noise |
+| `status` falls back when a site lacks something | not every site has sprints, the Flagged field or `updatedBy()` |
 | You name the status you want, not the transition | and it never goes through others to get there, as that can notify people |
 | Risky changes ask first | `--yes` skips it, and scripts need it. Deleting a project or field means typing its name |
 | Workflows are edited as files | export, diff, validate, apply: there's too much in one for flags |
@@ -32,7 +34,7 @@
    - ✅ `auth`, `config`, `issue list`, `issue view`
    - ✅ `issue create`, `edit`, `assign`, `move`, `comment`
    - ✅ `issue branch-name`, and `issue start`: assign to you, move to In Progress, then make the branch with git or your own command
-   - `status`: what needs you today, on every site
+   - ✅ `status`: what needs you today, on every site
    - `api`
 2. **Planning:** sprints, boards, epics, sub-tasks, links, attachments, watchers, time logging, clone, delete
 3. **Projects and fields**

@@ -50,8 +50,11 @@ type Site struct {
 	Names    map[string]string
 	Schema   map[string]string
 	Comments map[string][]string
-	// Results are the keys a search returns, whatever the JQL.
+	// Results are the keys a search returns, whatever the JQL, unless Find is set.
 	Results []string
+	// Find answers a search: the keys found, or what's wrong with the JQL, which Jira
+	// only reports through jql/parse.
+	Find func(jql string) (keys []string, wrong string)
 	// PageSize caps every page, as Jira may return fewer than asked for.
 	PageSize int
 	// SyntaxError makes searches fail with a 400 and this message.
@@ -98,9 +101,10 @@ type Server struct {
 	t     testing.TB
 	mu    sync.Mutex
 	sites []*Site
-	// Busy makes the next n authenticated requests fail with 429, and Down with 503.
-	Busy, Down int
-	Requests   []Request
+	// Busy makes the next n authenticated requests fail with 429, Down with 503, and
+	// Broken with 500.
+	Busy, Down, Broken int
+	Requests           []Request
 }
 
 func New(t testing.TB, sites ...*Site) *Server {
@@ -204,6 +208,10 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 		s.Down--
 		return http.StatusServiceUnavailable, nil
 	}
+	if s.Broken > 0 {
+		s.Broken--
+		return http.StatusInternalServerError, []byte(`{"errorMessages":["Internal server error"]}`)
+	}
 	need := "read:jira-work"
 	isParse := strings.HasSuffix(path, "/jql/parse")
 	if strings.HasSuffix(path, "/myself") || strings.Contains(path, "/user/") {
@@ -220,7 +228,13 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 		if len(queries) != 1 {
 			s.t.Errorf("bad request to jql/parse: %v", body)
 		}
-		return http.StatusOK, encode(map[string]any{"queries": []any{map[string]any{"query": queries[0], "errors": site.QueryErrors}}})
+		errs := site.QueryErrors
+		if site.Find != nil {
+			if _, wrong := site.Find(fmt.Sprint(queries[0])); wrong != "" {
+				errs = []string{wrong}
+			}
+		}
+		return http.StatusOK, encode(map[string]any{"queries": []any{map[string]any{"query": queries[0], "errors": errs}}})
 	}
 	if ok && req.Method != http.MethodGet {
 		if f := site.BeforeWrite; f != nil {
@@ -265,16 +279,20 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 		if site.SyntaxError != "" {
 			return http.StatusBadRequest, encode(map[string]any{"errorMessages": []string{site.SyntaxError}, "errors": map[string]string{}})
 		}
-		if len(site.QueryErrors) > 0 {
-			return http.StatusOK, encode(map[string]any{"issues": []any{}, "isLast": true})
+		results := site.Results
+		if site.Find != nil {
+			results, _ = site.Find(q.Get("jql"))
 		}
-		start, end := site.page(q.Get("nextPageToken"), q.Get("maxResults"), len(site.Results))
+		if len(site.QueryErrors) > 0 {
+			results = nil
+		}
+		start, end := site.page(q.Get("nextPageToken"), q.Get("maxResults"), len(results))
 		issues := []any{}
-		for _, key := range site.Results[start:end] {
+		for _, key := range results[start:end] {
 			issues = append(issues, site.issue(s.t, key))
 		}
-		out := map[string]any{"issues": issues, "isLast": end == len(site.Results)}
-		if end < len(site.Results) {
+		out := map[string]any{"issues": issues, "isLast": end == len(results)}
+		if end < len(results) {
 			out["nextPageToken"] = strconv.Itoa(end)
 		}
 		return http.StatusOK, encode(out)

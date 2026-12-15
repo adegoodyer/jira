@@ -53,8 +53,20 @@ type Cell struct {
 	Style func(string) string
 }
 
-// Table lines up columns and shortens the last one to fit the width.
+// Table lines up columns and shortens the last one to fit the width. With no header,
+// pad starts each line instead.
 func Table(w io.Writer, style Style, width int, header []string, rows [][]Cell) {
+	table(w, style, width, header, rows, "")
+}
+
+// Rows is a Table with no header, indented by pad.
+func Rows(w io.Writer, style Style, width int, pad string, rows [][]Cell) {
+	if len(rows) > 0 {
+		table(w, style, width-len(pad), make([]string, len(rows[0])), rows, pad)
+	}
+}
+
+func table(w io.Writer, style Style, width int, header []string, rows [][]Cell, pad string) {
 	widths := make([]int, len(header))
 	for i, h := range header {
 		widths[i] = runewidth.StringWidth(h)
@@ -85,13 +97,15 @@ func Table(w io.Writer, style Style, width int, header []string, rows [][]Cell) 
 			}
 			b.WriteString(text + pad)
 		}
-		_, _ = fmt.Fprintln(w, strings.TrimRight(b.String(), " "))
+		_, _ = fmt.Fprintln(w, pad+strings.TrimRight(b.String(), " "))
 	}
-	head := make([]Cell, len(header))
-	for i, h := range header {
-		head[i] = Cell{h, style.Dim}
+	if pad == "" {
+		head := make([]Cell, len(header))
+		for i, h := range header {
+			head[i] = Cell{h, style.Dim}
+		}
+		line(head)
 	}
-	line(head)
 	for _, row := range rows {
 		line(row)
 	}

@@ -110,7 +110,7 @@ func (a *App) rootCmd() *cobra.Command {
 	root.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
 		return usagef("%v\nSee %s --help", err, cmd.CommandPath())
 	})
-	root.AddCommand(a.authCmd(), a.configCmd(), a.issueCmd())
+	root.AddCommand(a.authCmd(), a.configCmd(), a.issueCmd(), a.statusCmd())
 	return root
 }
 
