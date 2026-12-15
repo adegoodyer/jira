@@ -40,7 +40,8 @@ task install   # ~/go/bin/jira
 - **Tokens with scopes only work through `api.atlassian.com`**, and ones without only on the site's own address. `jira.Connect` finds out which
 - **Pass the scope to every request**, so an error can name the one that's missing
 - **A search that finds nothing may be a mistake**: for a field or value that doesn't exist, Jira answers with no issues and no error. `Search` then asks `jql/parse`
-- **"scope does not match" can also mean the address is wrong**: the gateway says the same for an endpoint that doesn't exist
+- **"scope does not match" can also mean the address is wrong**: the gateway says the same for an endpoint that doesn't exist, so `jira api` says both
+- **Jira pages lists three ways**: `startAt` with `total` or `isLast`, `nextPageToken`, or not at all. `apiPages` follows each
 - **Only repeat a change after a 429**: after anything else it may have been made
 - **Don't lose what someone typed**: if text from the editor can't be used, `keep` saves it and says where
 - **An editor can return before the file is saved**, as `code` does. `waitOption` has the option each one needs; for others it asks

@@ -222,6 +222,19 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 	if gateway && !slices.Contains(site.Tokens[i].Scopes, need) {
 		return http.StatusUnauthorized, []byte(`{"code":401,"message":"Unauthorized; scope does not match"}`)
 	}
+	if board, ok := strings.CutPrefix(path, "/rest/agile/1.0/board"); ok && req.Method == http.MethodGet {
+		q := req.URL.Query()
+		boards := []string{"APP board", "OPS board", "WEB board"}
+		if board != "" {
+			s.t.Errorf("unexpected request: %s", req.URL)
+		}
+		start, end := site.page(q.Get("startAt"), q.Get("maxResults"), len(boards))
+		var values []map[string]any
+		for i, b := range boards[start:end] {
+			values = append(values, map[string]any{"id": start + i + 1, "name": b})
+		}
+		return http.StatusOK, encode(map[string]any{"values": values, "startAt": start, "maxResults": end - start, "isLast": end == len(boards)})
+	}
 	rest, ok := strings.CutPrefix(path, "/rest/api/3/")
 	if ok && isParse && req.Method == http.MethodPost && req.URL.Query().Get("validation") == "strict" {
 		queries, _ := body["queries"].([]any)

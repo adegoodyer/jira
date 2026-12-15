@@ -110,7 +110,7 @@ func (a *App) rootCmd() *cobra.Command {
 	root.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
 		return usagef("%v\nSee %s --help", err, cmd.CommandPath())
 	})
-	root.AddCommand(a.authCmd(), a.configCmd(), a.issueCmd(), a.statusCmd())
+	root.AddCommand(a.apiCmd(), a.authCmd(), a.configCmd(), a.issueCmd(), a.statusCmd())
 	return root
 }
 
@@ -167,6 +167,9 @@ func explain(err error) error {
 	e, ok := errors.AsType[*jira.Error](err)
 	if !ok || e.Status != http.StatusUnauthorized {
 		return err
+	}
+	if e.ScopeUnknown {
+		return authf("%v\nCheck the path. If it's right, create a token with the scope it needs, then: jira auth login --site %s", e, shortHost(e.Host))
 	}
 	if e.Scope != "" {
 		return authf("%v\nCreate a token that has it, then: jira auth login --site %s", e, shortHost(e.Host))

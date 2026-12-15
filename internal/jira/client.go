@@ -40,14 +40,18 @@ type Error struct {
 	Messages []string
 	// Fields has what's wrong with each field, by ID.
 	Fields map[string]string
-	// Scope is the one the token is missing, if that's the reason.
-	Scope string
+	// Scope is the one the token is missing, if that's the reason. ScopeUnknown means
+	// one is missing, but it isn't known which.
+	Scope        string
+	ScopeUnknown bool
 }
 
 func (e *Error) Error() string {
 	switch {
 	case e.Scope != "":
 		return fmt.Sprintf("the token for %s is missing the scope %s", e.Host, e.Scope)
+	case e.ScopeUnknown:
+		return fmt.Sprintf("the token for %s is missing a scope this needs, or there's no such endpoint", e.Host)
 	case e.Status == http.StatusTooManyRequests:
 		return e.Host + " is getting too many requests; try again in a minute"
 	}
@@ -133,18 +137,49 @@ func (c *Client) send(ctx context.Context, r request) error {
 			return err
 		}
 	}
+	u := "/rest/api/3/" + r.path
+	if len(r.query) > 0 {
+		u += "?" + r.query.Encode()
+	}
+	status, answer, err := c.do(ctx, r, u, body)
+	if err != nil {
+		return err
+	}
+	if status >= 300 {
+		return c.failure(status, answer, r.scope)
+	}
+	if r.out == nil {
+		return nil
+	}
+	if err := json.Unmarshal(answer, r.out); err != nil {
+		return fmt.Errorf("unexpected answer from %s: %w", c.Host, err)
+	}
+	return nil
+}
+
+// Raw makes any request, and returns Jira's answer as it was sent. path starts with
+// /rest/, and can have a query. An answer that isn't a success is an *Error as well.
+func (c *Client) Raw(ctx context.Context, method, path string, body []byte) (int, []byte, error) {
+	r := request{method: method, changes: method != http.MethodGet && method != http.MethodHead}
+	status, answer, err := c.do(ctx, r, path, body)
+	if err == nil && status >= 300 {
+		err = c.failure(status, answer, "")
+	}
+	return status, answer, err
+}
+
+// do sends a request to path on the site's API, waiting and trying again when Jira is
+// busy, if that's safe.
+func (c *Client) do(ctx context.Context, r request, path string, body []byte) (int, []byte, error) {
 	u := "https://" + c.Host
 	if c.Gateway {
 		u = gateway + url.PathEscape(c.CloudID)
 	}
-	u += "/rest/api/3/" + r.path
-	if len(r.query) > 0 {
-		u += "?" + r.query.Encode()
-	}
+	u += path
 	for attempt := 0; ; attempt++ {
 		req, err := http.NewRequestWithContext(ctx, r.method, u, bytes.NewReader(body))
 		if err != nil {
-			return err
+			return 0, nil, err
 		}
 		req.SetBasicAuth(c.Email, c.Token)
 		req.Header.Set("Accept", "application/json")
@@ -154,31 +189,25 @@ func (c *Client) send(ctx context.Context, r request) error {
 		req.Header.Set("User-Agent", c.UserAgent)
 		resp, err := c.HTTP.Do(req)
 		if err != nil {
-			return r.unsure(err)
+			return 0, nil, r.unsure(err)
 		}
 		answer, err := io.ReadAll(resp.Body)
 		_ = resp.Body.Close()
 		if err != nil {
-			return r.unsure(err)
+			return 0, nil, r.unsure(err)
 		}
-		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-			if r.out == nil {
-				return nil
-			}
-			if err := json.Unmarshal(answer, r.out); err != nil {
-				return fmt.Errorf("unexpected answer from %s: %w", c.Host, err)
-			}
-			return nil
+		if resp.StatusCode < 300 {
+			return resp.StatusCode, answer, nil
 		}
 		if wait, ok := retryAfter(resp, attempt); ok && (!r.changes || resp.StatusCode == http.StatusTooManyRequests) {
 			select {
 			case <-ctx.Done():
-				return ctx.Err()
+				return 0, nil, ctx.Err()
 			case <-time.After(wait):
 				continue
 			}
 		}
-		return c.failure(resp.StatusCode, answer, r.scope)
+		return resp.StatusCode, answer, nil
 	}
 }
 
@@ -215,7 +244,7 @@ func (c *Client) failure(status int, body []byte, scope string) error {
 		e.Messages = []string{in.Message}
 	}
 	if status == http.StatusUnauthorized && strings.Contains(in.Message, "scope does not match") {
-		e.Scope = scope
+		e.Scope, e.ScopeUnknown = scope, scope == ""
 	}
 	return e
 }

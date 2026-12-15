@@ -174,6 +174,15 @@ jira issue list --jq '.[] | select(.priority == "High") | .key'
 
 - `--json` has readable names (`"Story Points": 5`, not `customfield_10021`), and they stay the same between releases
 - piped output is tab-separated with no heading: key, type, status, priority, assignee, updated, summary
+- `jira api` makes any request to [Jira's REST API](https://developer.atlassian.com/cloud/jira/platform/rest/v3/), for anything the commands don't cover:
+
+```sh
+jira api issue/{issue} --jq .fields.status.name             # {issue} is the one your branch names
+jira api search/jql -f jql="project = ABC" --paginate --jq ".[].key"
+jira api /rest/agile/1.0/board --paginate                   # boards and sprints too
+jira api -X PUT issue/ABC-123 -F fields.customfield_10016=5
+```
+
 - set `JIRA_SITE`, `JIRA_EMAIL` and `JIRA_TOKEN` instead of logging in
 
 | Exit code | Meaning                              |
