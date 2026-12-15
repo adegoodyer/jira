@@ -97,7 +97,10 @@ type Sprint struct {
 type Type struct {
 	ID, Name string
 	Subtask  bool
-	Fields   map[string]string
+	// Level is 1 for an epic, 0 for most types, and -1 for a sub-task, which Subtask
+	// sets too.
+	Level  int
+	Fields map[string]string
 }
 
 // Transition is one way out of an issue's status.
@@ -397,7 +400,11 @@ func (s *Server) createMeta(site *Site, parts []string, start, size string) (int
 		var out []any
 		from, to := site.page(start, size, len(site.Types))
 		for _, t := range site.Types[from:to] {
-			out = append(out, map[string]any{"id": t.ID, "name": t.Name, "subtask": t.Subtask})
+			level := t.Level
+			if t.Subtask {
+				level = -1
+			}
+			out = append(out, map[string]any{"id": t.ID, "name": t.Name, "subtask": t.Subtask, "hierarchyLevel": level})
 		}
 		return http.StatusOK, encode(map[string]any{"issueTypes": out, "total": len(site.Types), "startAt": from})
 	}

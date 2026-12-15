@@ -42,6 +42,7 @@ func editable() *jiratest.Site {
 	site.Types = []jiratest.Type{{ID: "1", Name: "Task", Fields: taskFields}, {ID: "2", Name: "Bug", Fields: severity}, {ID: "3", Name: "Subtask", Subtask: true, Fields: taskFields}}
 	site.EditFields = maps.Clone(taskFields)
 	delete(site.EditFields, "project")
+	site.Issues["APP-9"] = fields("Sign-in", "To Do", "new", `,"issuetype":{"name":"Epic","hierarchyLevel":1}`)
 	site.Users = []jiratest.User{{ID: "id-ada", Name: "Ada Lovelace", Email: "ada@example.com"}, {ID: "id-bob", Name: "Bob Stone"}}
 	site.Transitions = []jiratest.Transition{{ID: "11", Name: "Reopen", To: "To Do", Category: "new"}, {ID: "21", Name: "Start", To: "In Progress", Category: "indeterminate"},
 		{ID: "31", Name: "Review", To: "In Review", Category: "indeterminate"}, {ID: "41", Name: "Finish", To: "Done", Category: "done", Fields: map[string]string{"resolution": `{"name":"Resolution","required":true,"schema":{"type":"resolution","system":"resolution"},"allowedValues":[{"id":"61","name":"Fixed"},{"id":"62","name":"Won't Do"}]}`}}}

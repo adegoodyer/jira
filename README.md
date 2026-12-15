@@ -17,7 +17,7 @@ APP-42  Bug    In Progress  High      3h ago   Login times out on slow connectio
 APP-57  Story  To Do        Medium    2d ago   Remember the last project
 ```
 
-> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. Epics, attachments and the rest are on the [roadmap](docs/design.md#roadmap); `jira api` reaches them already.
+> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. Links, attachments and the rest are on the [roadmap](docs/design.md#roadmap); `jira api` reaches them already.
 >
 > Not made by or connected with Atlassian. [jira-cli](https://github.com/ankitpokhrel/jira-cli) also installs a command called `jira`; if you have both, the first on your `PATH` wins.
 
@@ -29,6 +29,7 @@ APP-57  Story  To Do        Medium    2d ago   Remember the last project
   - [Descriptions and Comments](#descriptions-and-comments)
 - [Start Work](#start-work)
 - [Sprints and Boards](#sprints-and-boards)
+- [Epics and Sub-tasks](#epics-and-sub-tasks)
 - [What Needs You](#what-needs-you)
 - [Default Project](#default-project)
 - [Several Sites](#several-sites)
@@ -101,6 +102,7 @@ jira issue list --jql "sprint in openSprints()"     # your own JQL
 jira issue view ABC-123
 jira issue view                                     # the one your git branch names: feat/ABC-123-new-login
 jira issue view ABC-123 --web                       # in the browser
+jira issue list --parent ABC-40                     # in an epic, or sub-tasks of an issue
 ```
 
 - an issue can be a key, a number in the current project, or its address
@@ -193,6 +195,22 @@ jira board view --web
 - a sprint's ID needs no board: IDs are unique on a site
 - piped, `jira sprint view` prints its issues as `jira issue list` does
 - `start` and `close` can't be undone, so they ask first; `--yes` skips that, and scripts need it
+
+## Epics and Sub-tasks
+```sh
+jira epic list                                      # the project's epics that aren't finished
+jira epic view ABC-40                               # an epic and its issues
+jira epic view                                      # the epic of the issue your git branch names
+jira epic add ABC-40 ABC-123 ABC-124
+jira epic remove ABC-123
+
+jira issue create --parent ABC-123 --summary "Write tests"   # a sub-task
+jira issue create --parent ABC-40 -t Story --summary "Dark mode"
+```
+
+- epics are found by where they sit, above stories and below nothing, so it works whatever a project calls them
+- `issue view` lists an issue's sub-tasks, or an epic's issues
+- under an epic a new issue can be any type but an epic or sub-task; under anything else, only a sub-task, which is picked when there's one
 
 ## What Needs You
 ```
