@@ -2,14 +2,15 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-15
+
 ### Added
 - `jira auth login`, `status` and `logout`, for any number of sites, with API tokens with or without scopes
-- `jira issue list` with filters, JQL, JSON and jq
-- `jira issue view`, which finds the issue from the git branch when you don't name one
+- `jira issue list` with filters, JQL, JSON and jq, and `jira issue view`, which finds the issue from the git branch when you don't name one
 - `jira issue create`, `edit`, `assign`, `move` and `comment`, with descriptions and comments in Markdown
-- `jira api`: any request to Jira's REST API, with fields, `--paginate` for every paging style Jira uses, and `{issue}` and `{project}` in the path
-- `jira status`: what's in progress, up next, overdue or flagged, and changed by others, on every site
+- `--field` for any field by name, `points` for story points, and short names of your own with `jira config set field.<name>`
 - `jira issue start` and `create --start`: assign the issue to you, move it to In Progress and make its git branch
 - `jira issue branch-name`, and `jira config set branch` and `branch-command` to change how branches are named and made
-- `--field` for any field by name, `points` for story points, and short names of your own with `jira config set field.<name>`
+- `jira status`: what's in progress, up next, overdue or flagged, and changed by others, on every site
+- `jira api`: any request to Jira's REST API, with fields, `--paginate` for every paging style Jira uses, and `{issue}` and `{project}` in the path
 - `jira config set`, `unset` and `list` for the default project and site, per git repository or everywhere
