@@ -12,6 +12,8 @@ import (
 type IssueType struct {
 	ID, Name string
 	Subtask  bool
+	// Level is 1 for an epic, 0 for a story, task or bug, and -1 for a sub-task.
+	Level int `json:"hierarchyLevel"`
 }
 
 // Field is a field an issue has, and what can go in it.

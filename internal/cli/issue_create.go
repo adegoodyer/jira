@@ -119,7 +119,22 @@ func (a *App) issueCreate(cmd *cobra.Command, o *commonFlags, labels []string, w
 	if err != nil {
 		return err
 	}
-	kind, err := a.pickType(types, project, o.kind, o.parent != "")
+	var parent *jira.Issue
+	if o.parent != "" {
+		key := strings.ToUpper(o.parent)
+		if numberPattern.MatchString(key) {
+			key = project + "-" + key
+		}
+		p, err := c.Brief(ctx, key)
+		if err != nil {
+			return missing(err, c, key)
+		}
+		if p.Level < 0 {
+			return usagef("%s is a sub-task, so nothing can go under it", key)
+		}
+		parent = &p
+	}
+	kind, err := a.pickType(types, project, o.kind, parent)
 	if err != nil {
 		return err
 	}
@@ -223,16 +238,30 @@ func (s *session) askProject() (string, error) {
 	return keys[i], nil
 }
 
-func (a *App) pickType(types []jira.IssueType, project, name string, hasParent bool) (jira.IssueType, error) {
+// pickType works out the type of a new issue. Under an epic it can be anything but
+// an epic or sub-task; under any other issue, only a sub-task.
+func (a *App) pickType(types []jira.IssueType, project, name string, parent *jira.Issue) (jira.IssueType, error) {
+	fits := func(t jira.IssueType) bool {
+		switch {
+		case parent == nil:
+			return !t.Subtask
+		case parent.Level >= 1:
+			return !t.Subtask && t.Level < parent.Level
+		}
+		return t.Subtask
+	}
 	var all, usable []string
 	var choices []jira.IssueType
 	for _, t := range types {
 		all = append(all, t.Name)
-		if !t.Subtask || hasParent {
+		if fits(t) {
 			usable, choices = append(usable, t.Name), append(choices, t)
 		}
 	}
 	if name == "" {
+		if len(choices) == 1 && parent != nil {
+			return choices[0], nil
+		}
 		if a.Prompt == nil || len(choices) == 0 {
 			return jira.IssueType{}, usagef("which --type? %s has %s", project, strings.Join(usable, ", "))
 		}
@@ -244,11 +273,22 @@ func (a *App) pickType(types []jira.IssueType, project, name string, hasParent b
 	}
 	for _, t := range types {
 		if strings.EqualFold(t.Name, name) {
-			if t.Subtask && !hasParent {
+			switch {
+			case fits(t):
+				return t, nil
+			case parent == nil:
 				return t, usagef("a %s needs a --parent", t.Name)
 			}
-			return t, nil
+			return t, usagef("a %s can't go under %s; there can be a %s", t.Name, parent.Key, orList(usable))
 		}
 	}
 	return jira.IssueType{}, errorf("%s has no type %q; there's %s", project, name, strings.Join(all, ", "))
+}
+
+// orList names a few things as a choice: "a, b or c".
+func orList(names []string) string {
+	if n := len(names); n > 1 {
+		return strings.Join(names[:n-1], ", ") + " or " + names[n-1]
+	}
+	return strings.Join(names, "")
 }

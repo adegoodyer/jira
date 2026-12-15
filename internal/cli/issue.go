@@ -22,6 +22,7 @@ func (a *App) issueCmd() *cobra.Command {
 
 type listOptions struct {
 	assignee, search, jql   string
+	parent                  string
 	statuses, types, labels []string
 	all, web                bool
 	limit                   int
@@ -44,6 +45,7 @@ status, priority, assignee, updated, summary.`,
 		Example: `  jira issue list
   jira issue list --assignee none --type Bug
   jira issue list --status "In Review" --assignee any
+  jira issue list --parent ABC-40
   jira issue list --jql "sprint in openSprints() ORDER BY rank"
   jira issue list --jq ".[].key"`,
 		Args: args(0, 0),
@@ -52,7 +54,7 @@ status, priority, assignee, updated, summary.`,
 				return usagef("--limit has to be 1 or more")
 			}
 			if cmd.Flags().Changed("jql") {
-				for _, f := range []string{"assignee", "status", "type", "label", "search", "all", "project"} {
+				for _, f := range []string{"assignee", "status", "type", "label", "search", "all", "project", "parent"} {
 					if cmd.Flags().Changed(f) {
 						return usagef("--jql replaces the other filters, so it can't be used with --%s", f)
 					}
@@ -60,6 +62,15 @@ status, priority, assignee, updated, summary.`,
 			}
 			if err := o.json.check(); err != nil {
 				return err
+			}
+			if o.parent != "" {
+				if o.parent = strings.ToUpper(o.parent); !keyPattern.MatchString(o.parent) {
+					return usagef("--parent has to be an issue's key, such as ABC-123")
+				}
+				// Asking for a parent's issues is enough to say whose.
+				if !cmd.Flags().Changed("assignee") {
+					o.assignee = "any"
+				}
 			}
 			return explain(a.issueList(cmd.Context(), &o))
 		},
@@ -70,6 +81,7 @@ status, priority, assignee, updated, summary.`,
 	f.StringArrayVarP(&o.types, "type", "t", nil, "only this type, such as Bug; repeat for more")
 	f.StringArrayVarP(&o.labels, "label", "l", nil, "only with this label; repeat to need them all")
 	f.StringVar(&o.search, "search", "", "only with these words in the summary, description or comments")
+	f.StringVar(&o.parent, "parent", "", "only in this epic, or sub-tasks of this `issue`; anyone's, unless --assignee says")
 	f.BoolVar(&o.all, "all", false, "include finished issues")
 	f.StringVarP(&o.jql, "jql", "q", "", "search with your own JQL in place of the other filters")
 	f.IntVarP(&o.limit, "limit", "L", 50, "most issues to list")
@@ -84,7 +96,10 @@ func (a *App) issueList(ctx context.Context, o *listOptions) error {
 		return err
 	}
 	project := ""
-	if o.jql == "" {
+	switch {
+	case o.parent != "":
+		project = projectOf(o.parent) // for the site
+	case o.jql == "":
 		project = s.project(ctx)
 	}
 	c, err := s.forProject(ctx, project)
@@ -167,7 +182,9 @@ func statusStyle(st term.Style, category string) func(string) string {
 func (o *listOptions) build(ctx context.Context, c *jira.Client, project string) (string, error) {
 	var parts []string
 	add := func(format string, args ...any) { parts = append(parts, fmt.Sprintf(format, args...)) }
-	if project != "" {
+	if o.parent != "" {
+		add("parent = %s", quote(o.parent))
+	} else if project != "" { // a parent's issues can be in other projects
 		add("project = %s", quote(project))
 	}
 	switch o.assignee {
@@ -304,6 +321,11 @@ func (a *App) issueView(ctx context.Context, arg string, web, allComments bool, 
 	if err != nil {
 		return missing(err, c, key)
 	}
+	if d.Level >= 1 || d.Subtasks > 0 {
+		if d.Children, _, err = c.Children(ctx, key, 100); err != nil {
+			return err
+		}
+	}
 	if j.on() {
 		return a.printJSON(ctx, j, d)
 	}
@@ -358,6 +380,23 @@ func (a *App) printIssue(d *jira.Detail) {
 	}
 	for _, r := range long {
 		a.printf("\n%s\n%s\n", st.Bold(term.Line(r[0])), term.Clean(r[1]))
+	}
+	if len(d.Children) > 0 {
+		title := "Sub-tasks"
+		if d.Level >= 1 {
+			title = "Issues in this epic"
+		}
+		done := 0
+		var rows [][]term.Cell
+		for _, i := range d.Children {
+			if i.StatusCategory == "done" {
+				done++
+			}
+			rows = append(rows, []term.Cell{{Text: i.Key, Style: st.Bold}, {Text: i.Status, Style: statusStyle(st, i.StatusCategory)},
+				{Text: name(i.Assignee)}, {Text: i.Summary}})
+		}
+		a.printf("\n%s\n", st.Bold(fmt.Sprintf("%s, %d of %d done", title, done, len(d.Children))))
+		term.Rows(a.Out, st, a.Width, "  ", rows)
 	}
 	if len(d.Comments) == 0 {
 		return

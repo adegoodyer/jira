@@ -35,11 +35,14 @@ type Issue struct {
 	Due            *string   `json:"due"`
 	Created        time.Time `json:"created"`
 	Updated        time.Time `json:"updated"`
+	// Level is 1 for an epic, 0 for a story, task or bug, and -1 for a sub-task.
+	Level int `json:"-"`
 }
 
 type Parent struct {
 	Key     string `json:"key"`
 	Summary string `json:"summary"`
+	Epic    bool   `json:"-"`
 }
 
 // Detail is an issue with everything on it.
@@ -50,6 +53,10 @@ type Detail struct {
 	Fields       map[string]any `json:"fields"`
 	CommentCount int            `json:"commentCount"`
 	Comments     []Comment      `json:"comments"`
+	// Children are an epic's issues, or an issue's sub-tasks, in the board's order.
+	Children []Issue `json:"children"`
+	// Subtasks is how many sub-tasks it has.
+	Subtasks int `json:"-"`
 }
 
 type Comment struct {
@@ -87,7 +94,10 @@ type apiFields struct {
 		Name           string
 		StatusCategory struct{ Key string }
 	}
-	IssueType   named
+	IssueType struct {
+		Name           string
+		HierarchyLevel int
+	}
 	Priority    *named
 	Project     struct{ Key string }
 	Assignee    *apiUser
@@ -99,8 +109,12 @@ type apiFields struct {
 	Description json.RawMessage
 	Parent      *struct {
 		Key    string
-		Fields struct{ Summary string }
+		Fields struct {
+			Summary   string
+			IssueType struct{ HierarchyLevel int }
+		}
 	}
+	Subtasks []json.RawMessage
 }
 
 // listFields are the ones Issue needs.
@@ -114,7 +128,7 @@ func (c *Client) issue(in apiIssue) (Issue, apiFields, error) {
 	out := Issue{
 		Key: in.Key, URL: c.BrowseURL(in.Key), Site: c.Host, Project: f.Project.Key, Type: f.IssueType.Name,
 		Summary: f.Summary, Status: f.Status.Name, StatusCategory: category(f.Status.StatusCategory.Key),
-		Labels: f.Labels, Due: f.DueDate, Created: f.Created.Time, Updated: f.Updated.Time,
+		Labels: f.Labels, Due: f.DueDate, Created: f.Created.Time, Updated: f.Updated.Time, Level: f.IssueType.HierarchyLevel,
 	}
 	if out.Labels == nil {
 		out.Labels = []string{}
@@ -131,7 +145,7 @@ func (c *Client) issue(in apiIssue) (Issue, apiFields, error) {
 		out.Reporter = &u
 	}
 	if f.Parent != nil {
-		out.Parent = &Parent{f.Parent.Key, f.Parent.Fields.Summary}
+		out.Parent = &Parent{f.Parent.Key, f.Parent.Fields.Summary, f.Parent.Fields.IssueType.HierarchyLevel == 1}
 	}
 	return out, f, nil
 }
@@ -150,6 +164,30 @@ func (c *Client) BrowseURL(key string) string { return "https://" + c.Host + "/b
 
 func (c *Client) SearchURL(jql string) string {
 	return "https://" + c.Host + "/issues/?" + url.Values{"jql": {jql}}.Encode()
+}
+
+// Brief reads one issue, with only what Issue has.
+func (c *Client) Brief(ctx context.Context, key string) (Issue, error) {
+	var in apiIssue
+	if err := c.get(ctx, "read:jira-work", "issue/"+url.PathEscape(key), url.Values{"fields": {listFields}}, &in); err != nil {
+		return Issue{}, err
+	}
+	i, _, err := c.issue(in)
+	return i, err
+}
+
+// Children returns up to limit of an epic's issues, or an issue's sub-tasks.
+func (c *Client) Children(ctx context.Context, key string, limit int) ([]Issue, bool, error) {
+	return c.Search(ctx, "parent = "+key+" ORDER BY Rank ASC", limit)
+}
+
+// SetParent puts an issue in an epic, or takes it out of one when parent is "".
+func (c *Client) SetParent(ctx context.Context, key, parent string) error {
+	var to any
+	if parent != "" {
+		to = map[string]string{"key": parent}
+	}
+	return c.change(ctx, http.MethodPut, "issue/"+url.PathEscape(key), map[string]any{"fields": map[string]any{"parent": to}}, nil)
 }
 
 // Search returns up to limit issues, and whether there are more. A field, status or
@@ -227,7 +265,7 @@ func (c *Client) Issue(ctx context.Context, key string, maxComments int) (*Detai
 	if err != nil {
 		return nil, err
 	}
-	d := &Detail{Issue: issue, Comments: []Comment{}}
+	d := &Detail{Issue: issue, Comments: []Comment{}, Children: []Issue{}, Subtasks: len(f.Subtasks)}
 	if d.Description, err = text(f.Description); err != nil {
 		return nil, err
 	}

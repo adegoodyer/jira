@@ -6,6 +6,11 @@
 - `jira sprint list`, `view`, `add` and `remove`: see a sprint's issues, and move issues into a sprint or back to the backlog
 - `jira board list` and `view`, and `jira config set board` for a project with several boards
 - `jira sprint create`, `start`, `close` and `edit`. `close` can move unfinished issues to another sprint, as Jira's Complete sprint does
+- `jira epic list`, `view`, `add` and `remove`, and `jira issue list --parent`
+- `jira issue view` lists sub-tasks, or an epic's issues
+
+### Changed
+- `jira issue create --parent` only offers the types that can go there, and picks the sub-task type when it's the only one
 
 ## [0.1.0] - 2026-12-15
 
