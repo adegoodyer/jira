@@ -13,6 +13,7 @@ import (
 	"mime"
 	"mime/multipart"
 	"net/http"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -88,6 +89,10 @@ type Site struct {
 	// UploadLimit is the largest attachment the site takes: 1 MiB unless set, and
 	// none when it's negative.
 	UploadLimit int64
+	// Created are the keys of new issues, which count up from 10.
+	Created []string
+	// CantDelete refuses to delete issues, as a project can.
+	CantDelete bool
 }
 
 type Board struct {
@@ -299,7 +304,7 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 			site.BeforeWrite = nil
 			f()
 		}
-		return s.write(site, req.Method, rest, body)
+		return s.write(site, req.Method, rest, req.URL.Query(), body)
 	}
 	if !ok || req.Method != http.MethodGet {
 		s.t.Errorf("unexpected request: %s %s", req.Method, req.URL)
@@ -459,7 +464,7 @@ func (s *Server) createMeta(site *Site, parts []string, start, size string) (int
 }
 
 // write answers a change. It isn't made, but it's refused where Jira would refuse it.
-func (s *Server) write(site *Site, method, path string, body map[string]any) (int, []byte) {
+func (s *Server) write(site *Site, method, path string, q url.Values, body map[string]any) (int, []byte) {
 	if site.WriteError != "" {
 		return http.StatusBadRequest, []byte(site.WriteError)
 	}
@@ -486,7 +491,12 @@ func (s *Server) write(site *Site, method, path string, body map[string]any) (in
 		if code, b := refuse(body, site.Types[i].Fields, true); code != 0 {
 			return code, b
 		}
-		return http.StatusCreated, encode(map[string]string{"id": "10", "key": fmt.Sprintf("%v-10", project["key"])})
+		key := fmt.Sprintf("%v-%d", project["key"], 10+len(site.Created))
+		site.Created = append(site.Created, key)
+		if _, ok := site.Issues[key]; !ok { // a test can set what it'll be
+			site.Issues[key] = string(encode(fields))
+		}
+		return http.StatusCreated, encode(map[string]string{"id": "10", "key": key})
 	}
 	if len(parts) < 2 || parts[0] != "issue" {
 		s.t.Errorf("unexpected change: %s %s", method, path)
@@ -500,6 +510,17 @@ func (s *Server) write(site *Site, method, path string, body map[string]any) (in
 		if code, b := refuse(body, site.EditFields, false); code != 0 {
 			return code, b
 		}
+		return http.StatusNoContent, nil
+	case "DELETE":
+		if site.CantDelete {
+			return http.StatusForbidden, encode(map[string]any{"errorMessages": []string{"You do not have permission to delete issues in this project."}})
+		}
+		var f struct{ Subtasks []any }
+		_ = json.Unmarshal([]byte(site.Issues[parts[1]]), &f)
+		if len(f.Subtasks) > 0 && q.Get("deleteSubtasks") != "true" {
+			return http.StatusBadRequest, encode(map[string]any{"errorMessages": []string{"The issue has subtasks; set deleteSubtasks to delete them too."}})
+		}
+		delete(site.Issues, parts[1])
 		return http.StatusNoContent, nil
 	case "PUT assignee":
 		if _, ok := body["accountId"]; !ok {

@@ -10,6 +10,7 @@
 - `jira issue view` lists sub-tasks, or an epic's issues
 - `jira issue link` and `unlink`, `watch` and `unwatch`, and `log` for time spent; `jira issue view` shows links, watchers and time
 - `jira issue attach`, `download` and `detach`; `jira issue view` lists attachments
+- `jira issue clone`, which copies what a new issue can have and links the copy, and `jira issue delete`
 
 ### Changed
 - `jira issue create --parent` only offers the types that can go there, and picks the sub-task type when it's the only one

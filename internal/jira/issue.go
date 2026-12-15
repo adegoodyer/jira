@@ -37,6 +37,8 @@ type Issue struct {
 	Updated        time.Time `json:"updated"`
 	// Level is 1 for an epic, 0 for a story, task or bug, and -1 for a sub-task.
 	Level int `json:"-"`
+	// Subtasks is how many sub-tasks it has, when Jira was asked; Brief and Issue ask.
+	Subtasks int `json:"-"`
 }
 
 type Parent struct {
@@ -62,8 +64,6 @@ type Detail struct {
 	// Time is nil when nothing's estimated or logged.
 	Time        *Time        `json:"time"`
 	Attachments []Attachment `json:"attachments"`
-	// Subtasks is how many sub-tasks it has.
-	Subtasks int `json:"-"`
 }
 
 type Comment struct {
@@ -143,6 +143,7 @@ func (c *Client) issue(in apiIssue) (Issue, apiFields, error) {
 		Key: in.Key, URL: c.BrowseURL(in.Key), Site: c.Host, Project: f.Project.Key, Type: f.IssueType.Name,
 		Summary: f.Summary, Status: f.Status.Name, StatusCategory: category(f.Status.StatusCategory.Key),
 		Labels: f.Labels, Due: f.DueDate, Created: f.Created.Time, Updated: f.Updated.Time, Level: f.IssueType.HierarchyLevel,
+		Subtasks: len(f.Subtasks),
 	}
 	if out.Labels == nil {
 		out.Labels = []string{}
@@ -183,11 +184,17 @@ func (c *Client) SearchURL(jql string) string {
 // Brief reads one issue, with only what Issue has.
 func (c *Client) Brief(ctx context.Context, key string) (Issue, error) {
 	var in apiIssue
-	if err := c.get(ctx, "read:jira-work", "issue/"+url.PathEscape(key), url.Values{"fields": {listFields}}, &in); err != nil {
+	if err := c.get(ctx, "read:jira-work", "issue/"+url.PathEscape(key), url.Values{"fields": {listFields + ",subtasks"}}, &in); err != nil {
 		return Issue{}, err
 	}
 	i, _, err := c.issue(in)
 	return i, err
+}
+
+// Delete deletes an issue. One with sub-tasks needs withSubtasks, which deletes them too.
+func (c *Client) Delete(ctx context.Context, key string, withSubtasks bool) error {
+	q := url.Values{"deleteSubtasks": {strconv.FormatBool(withSubtasks)}}
+	return c.change(ctx, http.MethodDelete, "issue/"+url.PathEscape(key)+"?"+q.Encode(), nil, nil)
 }
 
 // Children returns up to limit of an epic's issues, or an issue's sub-tasks.
@@ -279,7 +286,7 @@ func (c *Client) Issue(ctx context.Context, key string, maxComments int) (*Detai
 	if err != nil {
 		return nil, err
 	}
-	d := &Detail{Issue: issue, Comments: []Comment{}, Children: []Issue{}, Subtasks: len(f.Subtasks), Links: []IssueLink{},
+	d := &Detail{Issue: issue, Comments: []Comment{}, Children: []Issue{}, Links: []IssueLink{},
 		Watchers: f.Watches.WatchCount, Watching: f.Watches.IsWatching}
 	for _, l := range f.IssueLinks {
 		d.Links = append(d.Links, l.link())
