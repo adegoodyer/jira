@@ -35,7 +35,7 @@
    - ✅ `issue create`, `edit`, `assign`, `move`, `comment`
    - ✅ `issue branch-name`, and `issue start`: assign to you, move to In Progress, then make the branch with git or your own command
    - ✅ `status`: what needs you today, on every site
-   - `api`
+   - ✅ `api`
 2. **Planning:** sprints, boards, epics, sub-tasks, links, attachments, watchers, time logging, clone, delete
 3. **Projects and fields**
 4. **Workflows, screens and schemes**
