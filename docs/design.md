@@ -27,6 +27,7 @@
 | `status` falls back when a site lacks something | not every site has sprints, the Flagged field or `updatedBy()` |
 | A sprint's issues come from a search, not the sprint endpoint | it needs no more scopes, and the issues come out as `issue list` gives them |
 | A sprint is named by ID, name, `active` or `next` | IDs are what Jira knows; the rest is what people say |
+| `sprint close` closes first, then moves unfinished issues | Jira's API leaves them in the closed sprint; moving them after, as Complete sprint does, keeps the sprint's report right |
 | You name the status you want, not the transition | and it never goes through others to get there, as that can notify people |
 | Risky changes ask first | `--yes` skips it, and scripts need it. Deleting a project or field means typing its name |
 | Workflows are edited as files | export, diff, validate, apply: there's too much in one for flags |
@@ -40,7 +41,7 @@
    - ✅ `api`
 2. **Planning**
    - ✅ `sprint list`, `view`, `add`, `remove`; `board list`, `view`
-   - sprint create, start, close and edit
+   - ✅ `sprint create`, `start`, `close`, `edit`
    - epics, sub-tasks, links, attachments, watchers, time logging, clone, delete
 3. **Projects and fields**
 4. **Workflows, screens and schemes**

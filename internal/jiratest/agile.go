@@ -27,7 +27,7 @@ func agileScopes(method, path string) (scopes []string, ok bool) {
 		return []string{"read:board-scope:jira-software", "read:issue-details:jira"}, true
 	case "GET board/{id}/sprint", "GET sprint/{id}":
 		return []string{"read:sprint:jira-software"}, true
-	case "POST sprint/{id}/issue":
+	case "POST sprint", "POST sprint/{id}", "POST sprint/{id}/issue":
 		return []string{"write:sprint:jira-software"}, true
 	case "POST backlog/issue":
 		return []string{"write:board-scope:jira-software"}, true
@@ -94,8 +94,8 @@ func (s *Server) agile(site *Site, path string, q url.Values) (int, []byte) {
 	return http.StatusNotFound, nil
 }
 
-// agileWrite moves issues to a sprint or the backlog. It records the move, but
-// changes nothing else.
+// agileWrite makes or changes a sprint, or moves issues to a sprint or the backlog.
+// A move is recorded, but changes nothing else.
 func (s *Server) agileWrite(site *Site, path string, body map[string]any) (int, []byte) {
 	if f := site.BeforeWrite; f != nil {
 		site.BeforeWrite = nil
@@ -103,6 +103,17 @@ func (s *Server) agileWrite(site *Site, path string, body map[string]any) (int, 
 	}
 	if site.WriteError != "" {
 		return http.StatusBadRequest, []byte(site.WriteError)
+	}
+	if path == "sprint" {
+		return createSprint(site, body)
+	}
+	if id, ok := strings.CutPrefix(path, "sprint/"); ok && !strings.Contains(id, "/") {
+		n, _ := strconv.Atoi(id)
+		i := slices.IndexFunc(site.Sprints, func(sp Sprint) bool { return sp.ID == n })
+		if i < 0 {
+			return http.StatusNotFound, noSprint
+		}
+		return changeSprint(&site.Sprints[i], body)
 	}
 	raw, _ := body["issues"].([]any)
 	if len(raw) == 0 || len(raw) > 50 {
@@ -157,4 +168,76 @@ func sprint(sp Sprint) map[string]any {
 		}
 	}
 	return out
+}
+
+func fieldError(field, msg string) []byte {
+	return encode(map[string]any{"errorMessages": []string{}, "errors": map[string]string{field: msg}})
+}
+
+func createSprint(site *Site, body map[string]any) (int, []byte) {
+	board, _ := body["originBoardId"].(float64)
+	i := slices.IndexFunc(site.Boards, func(b Board) bool { return b.ID == int(board) })
+	if i < 0 {
+		return http.StatusNotFound, noBoard
+	}
+	if site.Boards[i].Type == "kanban" {
+		return http.StatusBadRequest, encode(map[string]any{"errorMessages": []string{"The board does not support sprints"}, "errors": map[string]string{}})
+	}
+	if name, _ := body["name"].(string); name == "" {
+		return http.StatusBadRequest, fieldError("name", "You must specify a sprint name.")
+	}
+	sp := Sprint{Board: int(board), State: "future"}
+	for _, other := range site.Sprints {
+		sp.ID = max(sp.ID, other.ID)
+	}
+	sp.ID++
+	if code, b := changeSprint(&sp, body); code != http.StatusOK {
+		return code, b
+	}
+	site.Sprints = append(site.Sprints, sp)
+	return http.StatusCreated, encode(sprint(sp))
+}
+
+// changeSprint follows Jira's rules: a closed sprint keeps its dates whatever it's
+// sent, only a future one starts, with both dates, and only an active one closes.
+func changeSprint(sp *Sprint, body map[string]any) (int, []byte) {
+	str := func(k string) (string, bool) { v, ok := body[k].(string); return v, ok }
+	next := *sp
+	if v, ok := str("name"); ok {
+		next.Name = v
+	}
+	if v, ok := str("goal"); ok {
+		next.Goal = v
+	}
+	if sp.State != "closed" {
+		for k, to := range map[string]*string{"startDate": &next.Start, "endDate": &next.End} {
+			if v, ok := str(k); ok {
+				if !strings.HasSuffix(v, "Z") || len(v) != len("2026-12-14T09:00:00.000Z") {
+					return http.StatusBadRequest, fieldError(k, "Invalid date format.")
+				}
+				*to = v
+			}
+		}
+	}
+	if next.Start != "" && next.End != "" && next.End <= next.Start {
+		return http.StatusBadRequest, fieldError("endDate", "The end date must be after the start date.")
+	}
+	switch state, _ := str("state"); {
+	case state == "" || state == sp.State:
+	case state == "active" && sp.State == "future":
+		if next.Start == "" {
+			return http.StatusBadRequest, fieldError("startDate", "You must specify a start date for the sprint.")
+		}
+		if next.End == "" {
+			return http.StatusBadRequest, fieldError("endDate", "You must specify an end date for the sprint.")
+		}
+		next.State = state
+	case state == "closed" && sp.State == "active":
+		next.State, next.Completed = state, "2026-12-14T12:00:00.000Z"
+	default:
+		return http.StatusBadRequest, encode(map[string]any{"errorMessages": []string{
+			"Transitioning from " + strings.ToUpper(sp.State) + " state to " + strings.ToUpper(state) + " state is not supported"}})
+	}
+	*sp = next
+	return http.StatusOK, encode(sprint(*sp))
 }
