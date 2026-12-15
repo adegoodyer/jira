@@ -9,9 +9,12 @@ import (
 	"strings"
 )
 
+// IssueType is a kind of issue. Its field names are what --json prints, so they have
+// to stay the same between releases.
 type IssueType struct {
-	ID, Name string
-	Subtask  bool
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Subtask bool   `json:"subtask"`
 	// Level is 1 for an epic, 0 for a story, task or bug, and -1 for a sub-task.
 	Level int `json:"hierarchyLevel"`
 }

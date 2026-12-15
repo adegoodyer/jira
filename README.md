@@ -17,7 +17,7 @@ APP-42  Bug    In Progress  High      3h ago   Login times out on slow connectio
 APP-57  Story  To Do        Medium    2d ago   Remember the last project
 ```
 
-> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. Projects, fields and workflows are on the [roadmap](docs/design.md#roadmap); `jira api` reaches them already.
+> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. Versions, project admin, fields and workflows are on the [roadmap](docs/design.md#roadmap); `jira api` reaches them already.
 >
 > Not made by or connected with Atlassian. [jira-cli](https://github.com/ankitpokhrel/jira-cli) also installs a command called `jira`; if you have both, the first on your `PATH` wins.
 
@@ -33,6 +33,7 @@ APP-57  Story  To Do        Medium    2d ago   Remember the last project
 - [Sprints and Boards](#sprints-and-boards)
 - [Epics and Sub-tasks](#epics-and-sub-tasks)
 - [What Needs You](#what-needs-you)
+- [Projects](#projects)
 - [Default Project](#default-project)
 - [Several Sites](#several-sites)
 - [Scripts and CI](#scripts-and-ci)
@@ -262,6 +263,15 @@ Changed in the last day
 - needs attention is overdue, due within 3 days, or flagged
 - changed is what you reported or watch, and someone else changed but you didn't
 - each issue is shown once; `--json` for scripts
+
+## Projects
+```sh
+jira project list                         # on every site; --site for one
+jira project view ABC                     # lead, issue types, components and versions
+jira project view --web                   # the current project, in the browser
+```
+
+- listing projects also remembers them, so a new project's key finds its site straight away
 
 ## Default Project
 ```sh

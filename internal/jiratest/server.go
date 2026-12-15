@@ -93,6 +93,8 @@ type Site struct {
 	Created []string
 	// CantDelete refuses to delete issues, as a project can.
 	CantDelete bool
+	// ProjectInfo is what's known of a project beyond its key, as Jira describes it.
+	ProjectInfo map[string]string
 }
 
 type Board struct {
@@ -329,12 +331,22 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 	case rest == "issueLinkType":
 		return http.StatusOK, encode(map[string]any{"issueLinkTypes": linkTypes})
 	case rest == "project/search":
-		start, end := site.page(q.Get("startAt"), q.Get("maxResults"), len(site.Projects))
-		var values []map[string]string
-		for _, p := range site.Projects[start:end] {
-			values = append(values, map[string]string{"key": p, "name": p + " project"})
+		projects := site.Projects
+		if k := q.Get("keys"); k != "" {
+			projects = slices.DeleteFunc(slices.Clone(projects), func(p string) bool { return p != k })
 		}
-		return http.StatusOK, encode(map[string]any{"values": values, "isLast": end == len(site.Projects), "total": len(site.Projects)})
+		start, end := site.page(q.Get("startAt"), q.Get("maxResults"), len(projects))
+		values := []json.RawMessage{}
+		for _, p := range projects[start:end] {
+			values = append(values, site.project(s.t, p))
+		}
+		return http.StatusOK, encode(map[string]any{"values": values, "isLast": end == len(projects), "total": len(projects)})
+	case strings.HasPrefix(rest, "project/") && strings.Count(rest, "/") == 1:
+		key := strings.TrimPrefix(rest, "project/")
+		if !slices.Contains(site.Projects, key) {
+			return http.StatusNotFound, encode(map[string]any{"errorMessages": []string{"No project could be found with key '" + key + "'."}})
+		}
+		return http.StatusOK, site.project(s.t, key)
 	case strings.HasPrefix(rest, "issue/createmeta/"):
 		return s.createMeta(site, strings.Split(rest, "/")[2:], q.Get("startAt"), q.Get("maxResults"))
 	case rest == "user/search", rest == "user/assignable/search":
@@ -715,4 +727,12 @@ func (s *Server) upload(req *http.Request, b []byte) map[string]any {
 	defer func() { _ = f.Close() }()
 	content, _ := io.ReadAll(f)
 	return map[string]any{"file": map[string]any{"name": fh.Filename, "content": string(content)}}
+}
+
+// project is a project as Jira describes it: its ProjectInfo, or just its key and name.
+func (site *Site) project(t testing.TB, key string) json.RawMessage {
+	if info, ok := site.ProjectInfo[key]; ok {
+		return raw(t, info)
+	}
+	return encode(map[string]string{"key": key, "name": key + " project"})
 }
