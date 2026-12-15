@@ -20,7 +20,9 @@ import (
 const Gateway = "api.atlassian.com"
 
 // AllScopes is what a token needs for everything the fake answers.
-var AllScopes = []string{"read:jira-work", "read:jira-user", "write:jira-work"}
+var AllScopes = []string{"read:jira-work", "read:jira-user", "write:jira-work",
+	"read:board-scope:jira-software", "read:project:jira", "read:issue-details:jira", "read:sprint:jira-software",
+	"write:sprint:jira-software", "write:board-scope:jira-software"}
 
 // Token is a credential the fake accepts.
 type Token struct {
@@ -71,6 +73,23 @@ type Site struct {
 	WriteError string
 	// BeforeWrite runs just before a change is made.
 	BeforeWrite func()
+	Boards      []Board
+	Sprints     []Sprint
+	// Moved are the issues put in each sprint, by ID; 0 is the backlog.
+	Moved map[int][]string
+}
+
+type Board struct {
+	ID         int
+	Name, Type string
+	Project    string
+}
+
+// Sprint is one sprint. Its dates are as Jira writes them, or "" for none.
+type Sprint struct {
+	ID, Board             int
+	Name, State, Goal     string
+	Start, End, Completed string
 }
 
 // Type is an issue type, with the fields an issue of it can have. Fields are in the
@@ -212,6 +231,22 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 		s.Broken--
 		return http.StatusInternalServerError, []byte(`{"errorMessages":["Internal server error"]}`)
 	}
+	if rest, ok := strings.CutPrefix(path, "/rest/agile/1.0/"); ok {
+		scopes, ok := agileScopes(req.Method, rest)
+		if !ok {
+			s.t.Errorf("unexpected request: %s %s", req.Method, req.URL)
+			return http.StatusNotFound, nil
+		}
+		for _, need := range scopes {
+			if gateway && !slices.Contains(site.Tokens[i].Scopes, need) {
+				return http.StatusUnauthorized, []byte(`{"code":401,"message":"Unauthorized; scope does not match"}`)
+			}
+		}
+		if req.Method != http.MethodGet {
+			return s.agileWrite(site, rest, body)
+		}
+		return s.agile(site, rest, req.URL.Query())
+	}
 	need := "read:jira-work"
 	isParse := strings.HasSuffix(path, "/jql/parse")
 	if strings.HasSuffix(path, "/myself") || strings.Contains(path, "/user/") {
@@ -221,19 +256,6 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 	}
 	if gateway && !slices.Contains(site.Tokens[i].Scopes, need) {
 		return http.StatusUnauthorized, []byte(`{"code":401,"message":"Unauthorized; scope does not match"}`)
-	}
-	if board, ok := strings.CutPrefix(path, "/rest/agile/1.0/board"); ok && req.Method == http.MethodGet {
-		q := req.URL.Query()
-		boards := []string{"APP board", "OPS board", "WEB board"}
-		if board != "" {
-			s.t.Errorf("unexpected request: %s", req.URL)
-		}
-		start, end := site.page(q.Get("startAt"), q.Get("maxResults"), len(boards))
-		var values []map[string]any
-		for i, b := range boards[start:end] {
-			values = append(values, map[string]any{"id": start + i + 1, "name": b})
-		}
-		return http.StatusOK, encode(map[string]any{"values": values, "startAt": start, "maxResults": end - start, "isLast": end == len(boards)})
 	}
 	rest, ok := strings.CutPrefix(path, "/rest/api/3/")
 	if ok && isParse && req.Method == http.MethodPost && req.URL.Query().Get("validation") == "strict" {

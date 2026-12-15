@@ -76,7 +76,7 @@ func TestAPIPaginate(t *testing.T) {
 	site.PageSize = 2
 	for args, want := range map[string]string{
 		"project/search":        `["APP","OPS"]`, // startAt and isLast
-		"/rest/agile/1.0/board": `["APP board","OPS board","WEB board"]`,
+		"/rest/agile/1.0/board": `["APP board","APP triage","OPS board"]`,
 		"search/jql -f jql=x":   `["APP-1","APP-2"]`, // nextPageToken
 	} {
 		site.Results = []string{"APP-1", "APP-2"}

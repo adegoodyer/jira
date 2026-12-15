@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+- `jira sprint list`, `view`, `add` and `remove`: see a sprint's issues, and move issues into a sprint or back to the backlog
+- `jira board list` and `view`, and `jira config set board` for a project with several boards
+
 ## [0.1.0] - 2026-12-15
 
 ### Added
