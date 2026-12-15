@@ -18,7 +18,8 @@ import (
 func (a *App) issueCmd() *cobra.Command {
 	return group("issue", "Work with issues", a.issueListCmd(), a.issueViewCmd(), a.issueCreateCmd(),
 		a.issueEditCmd(), a.issueAssignCmd(), a.issueMoveCmd(), a.issueCommentCmd(), a.issueBranchNameCmd(), a.issueStartCmd(),
-		a.issueLinkCmd(), a.issueUnlinkCmd(), a.issueWatchCmd(), a.issueUnwatchCmd(), a.issueLogCmd())
+		a.issueLinkCmd(), a.issueUnlinkCmd(), a.issueWatchCmd(), a.issueUnwatchCmd(), a.issueLogCmd(),
+		a.issueAttachCmd(), a.issueDownloadCmd(), a.issueDetachCmd())
 }
 
 type listOptions struct {
@@ -398,6 +399,15 @@ func (a *App) printIssue(d *jira.Detail) {
 				{Text: name(i.Assignee)}, {Text: i.Summary}})
 		}
 		a.printf("\n%s\n", st.Bold(fmt.Sprintf("%s, %d of %d done", title, done, len(d.Children))))
+		term.Rows(a.Out, st, a.Width, "  ", rows)
+	}
+	if len(d.Attachments) > 0 {
+		var rows [][]term.Cell
+		for _, at := range d.Attachments {
+			rows = append(rows, []term.Cell{{Text: at.Name}, {Text: size(at.Size), Style: st.Dim}, {Text: name(at.Author)},
+				{Text: term.Age(a.Now(), at.Created), Style: st.Dim}})
+		}
+		a.printf("\n%s\n", st.Bold("Attachments"))
 		term.Rows(a.Out, st, a.Width, "  ", rows)
 	}
 	if len(d.Links) > 0 {

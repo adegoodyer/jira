@@ -31,6 +31,8 @@
 | Epic commands check issue types before changing anything | Jira's own errors for a wrong parent are about project IDs, which doesn't help |
 | A link is given as Jira words it: `ABC-1 blocks ABC-2` | it reads as a sentence, and works with a site's own link types |
 | A time is checked before it's sent | Jira takes "0m" and makes an empty worklog |
+| Downloads ask Jira not to redirect | the redirect goes to another address; this way the login only goes where it's meant for |
+| A download keeps only the attachment's name | the name comes from Jira, and could hold a path |
 | `sprint close` closes first, then moves unfinished issues | Jira's API leaves them in the closed sprint; moving them after, as Complete sprint does, keeps the sprint's report right |
 | You name the status you want, not the transition | and it never goes through others to get there, as that can notify people |
 | Risky changes ask first | `--yes` skips it, and scripts need it. Deleting a project or field means typing its name |
@@ -48,7 +50,8 @@
    - ✅ `sprint create`, `start`, `close`, `edit`
    - ✅ `epic list`, `view`, `add`, `remove`; sub-tasks in `issue view`; `issue list --parent`
    - ✅ `issue link`, `unlink`, `watch`, `unwatch`, `log`
-   - attachments, clone, delete
+   - ✅ `issue attach`, `download`, `detach`
+   - clone, delete
 3. **Projects and fields**
 4. **Workflows, screens and schemes**
 5. **1.0**, once those are solid. Homebrew before it
