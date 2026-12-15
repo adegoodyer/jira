@@ -110,7 +110,7 @@ func (a *App) rootCmd() *cobra.Command {
 	root.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
 		return usagef("%v\nSee %s --help", err, cmd.CommandPath())
 	})
-	root.AddCommand(a.apiCmd(), a.authCmd(), a.boardCmd(), a.configCmd(), a.epicCmd(), a.issueCmd(), a.projectCmd(), a.sprintCmd(), a.statusCmd())
+	root.AddCommand(a.apiCmd(), a.authCmd(), a.boardCmd(), a.componentCmd(), a.configCmd(), a.epicCmd(), a.issueCmd(), a.projectCmd(), a.sprintCmd(), a.statusCmd(), a.versionCmd())
 	return root
 }
 
@@ -165,7 +165,9 @@ func (a *App) userAgent() string { return "jira/" + a.Version }
 // explain adds what to do about an error from Jira.
 func explain(err error) error {
 	e, ok := errors.AsType[*jira.Error](err)
-	if !ok || e.Status != http.StatusUnauthorized {
+	// Jira sometimes refuses something you aren't allowed to do with a 401, and says
+	// so: that's not the login.
+	if !ok || e.Status != http.StatusUnauthorized || e.Explained {
 		return err
 	}
 	if e.ScopeUnknown {

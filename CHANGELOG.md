@@ -4,6 +4,10 @@
 
 ### Added
 - `jira project list`, on every site, and `jira project view`, with issue types, components and versions
+- `jira version list`, `view`, `create`, `release` and `delete`, and `jira component list`, `create` and `delete`
+
+### Fixed
+- when Jira refuses something with a 401 and says why, that's shown, not a suggestion that the token has expired
 
 ## [0.2.0] - 2026-12-15
 

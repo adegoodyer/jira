@@ -45,6 +45,9 @@ type Error struct {
 	// known which.
 	Scope        string
 	ScopeUnknown bool
+	// Explained is true when Jira itself said what's wrong, as opposed to the gateway
+	// refusing the login.
+	Explained bool
 }
 
 func (e *Error) Error() string {
@@ -257,7 +260,7 @@ func (c *Client) failure(status int, body []byte, scope string) error {
 		Errors        map[string]string
 	}
 	_ = json.Unmarshal(body, &in) // error pages aren't always JSON; the status is enough then
-	e := &Error{Host: c.Host, Status: status, Messages: in.ErrorMessages, Fields: in.Errors}
+	e := &Error{Host: c.Host, Status: status, Messages: in.ErrorMessages, Fields: in.Errors, Explained: len(in.ErrorMessages)+len(in.Errors) > 0}
 	if len(e.Messages)+len(e.Fields) == 0 && in.Message != "" {
 		e.Messages = []string{in.Message}
 	}

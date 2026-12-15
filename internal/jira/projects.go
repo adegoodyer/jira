@@ -38,6 +38,8 @@ type Component struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Lead        *User  `json:"lead"`
+	// Issues is how many issues it's on, where Jira says.
+	Issues int `json:"issues"`
 }
 
 type Version struct {
@@ -49,6 +51,8 @@ type Version struct {
 	StartDate   *string `json:"startDate"`
 	ReleaseDate *string `json:"releaseDate"`
 	Overdue     bool    `json:"overdue"`
+	// Progress is how far along its issues are, where Jira says.
+	Progress *Progress `json:"progress,omitempty"`
 }
 
 type apiProject struct {
