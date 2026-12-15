@@ -19,6 +19,7 @@ APP-57  Story  To Do        Medium    2d ago   Remember the last project
 - [Change Issues](#change-issues)
   - [Fields](#fields)
   - [Descriptions and Comments](#descriptions-and-comments)
+- [Start Work](#start-work)
 - [Default Project](#default-project)
 - [Several Sites](#several-sites)
 - [Scripts and CI](#scripts-and-ci)
@@ -107,6 +108,24 @@ jira config set field.env "Target environment"      # now -f env=Staging
 - `> **Info:** text` is a panel; Note, Warning, Success and Error work too
 - parts of a description you don't touch stay exactly as they were
 - if a change would lose something Markdown can't hold, such as a mention or an attachment, it stops and says what. `--force` goes ahead
+
+## Start Work
+```sh
+jira issue start ABC-123                  # assign it to you, move it to In Progress, make its branch
+jira issue create -t Bug --summary "Login times out" --start
+jira issue branch-name ABC-123            # feat/ABC-123-new-login, or fix/ for a bug
+```
+
+- run it in your clone: it makes the branch, or switches to it if it's there already
+- in a workflow with no In Progress status, it uses the only other one that counts as in progress, or asks
+- the issue's key goes in the branch name, so Jira links the two once your site is connected to Bitbucket, GitHub or GitLab
+
+To make branches some other way, or name them differently:
+
+```sh
+jira config set branch-command "git switch -c {branch} origin/main"   # for this repository
+jira config set branch "{key}-{summary}" --global
+```
 
 ## Default Project
 ```sh

@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	"github.com/adegoodyer/jira/internal/config"
 )
 
 func (a *App) configCmd() *cobra.Command {
@@ -23,14 +25,12 @@ func (a *App) configListCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			for _, l := range []struct{ name, where, value string }{
-				{"project", "this repository", a.repo().Get(cmd.Context(), "project")},
-				{"project", "global", cfg.DefaultProject},
-				{"site", "this repository", a.repo().Get(cmd.Context(), "site")},
-				{"site", "global", cfg.DefaultSite},
-			} {
-				if l.value != "" {
-					a.printf("%s\t%s\t%s\n", l.name, l.value, l.where)
+			for _, name := range settings {
+				if v := a.repo().Get(cmd.Context(), name); v != "" {
+					a.printf("%s\t%s\tthis repository\n", name, v)
+				}
+				if v := *globalSetting(cfg, name); v != "" {
+					a.printf("%s\t%s\tglobal\n", name, v)
 				}
 			}
 			for _, name := range slices.Sorted(maps.Keys(cfg.Fields)) {
@@ -44,17 +44,23 @@ func (a *App) configListCmd() *cobra.Command {
 func (a *App) configSetCmd() *cobra.Command {
 	var global bool
 	cmd := &cobra.Command{
-		Use:   "set {project | site | field.<name>} <value>",
-		Short: "Set the project or site for this git repository, or everywhere with --global",
-		Long: `Set the project or site for this git repository, or everywhere with --global.
+		Use:   "set <setting> <value>",
+		Short: "Set the project, site or branches for this git repository, or everywhere with --global",
+		Long: `Set something for this git repository, or everywhere with --global. A repository's
+setting is kept in its own git config, and beats the global one.
 
-A repository's setting is kept in its own git config and beats the global one.
---project and --site beat both.
+  project          the project to work in. --project beats it
+  site             the site to use when there's no project to go on. --site beats it
+  branch           how jira issue start names branches: {type}/{key}-{summary} unless
+                   set. {type} is fix for a bug and feat for anything else
+  branch-command   what jira issue start runs to make the branch: git switch unless set.
+                   {branch} is the branch's name, and {key} the issue's
 
 field.<name> is a short name for --field, and works everywhere. Give several fields,
 separated by commas, to use whichever a project has.`,
 		Example: `  jira config set project ABC
   jira config set site example --global
+  jira config set branch-command "git switch -c {branch} origin/main"
   jira config set field.env "Environment, Target environment"`,
 		Args: args(2, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -65,31 +71,38 @@ separated by commas, to use whichever a project has.`,
 			if err := a.checkSetting(ctx, name, global); err != nil {
 				return err
 			}
-			s, err := a.session(ctx)
-			if err != nil {
-				return explain(err)
-			}
-			if name == "project" {
-				value = strings.ToUpper(value)
-				if err := s.checkProject(ctx, value); err != nil {
+			switch name {
+			case "project", "site":
+				s, err := a.session(ctx)
+				if err != nil {
 					return explain(err)
 				}
-			} else {
-				site, err := s.named(value)
-				if err != nil {
+				if name == "project" {
+					value = strings.ToUpper(value)
+					if err := s.checkProject(ctx, value); err != nil {
+						return explain(err)
+					}
+				} else {
+					site, err := s.named(value)
+					if err != nil {
+						return err
+					}
+					value = site.Host
+				}
+			case "branch":
+				if err := checkTemplate(value); err != nil {
 					return err
 				}
-				value = site.Host
 			}
 			if !global {
 				return a.repo().Set(ctx, name, value)
 			}
-			if name == "project" {
-				s.cfg.DefaultProject = value
-			} else {
-				s.cfg.DefaultSite = value
+			cfg, err := a.config()
+			if err != nil {
+				return err
 			}
-			return s.cfg.Save()
+			*globalSetting(cfg, name) = value
+			return cfg.Save()
 		},
 	}
 	cmd.Flags().BoolVar(&global, "global", false, "set it for everywhere, not just this repository")
@@ -119,12 +132,35 @@ func (a *App) configUnsetCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cfg.DefaultProject = ""
+			*globalSetting(cfg, args[0]) = ""
 			return cfg.Save()
 		},
 	}
 	cmd.Flags().BoolVar(&global, "global", false, "remove the global setting, not this repository's")
 	return cmd
+}
+
+var settings = []string{"project", "site", "branch", "branch-command"}
+
+// globalSetting is where a setting is kept in the config file.
+func globalSetting(cfg *config.Config, name string) *string {
+	switch name {
+	case "project":
+		return &cfg.DefaultProject
+	case "site":
+		return &cfg.DefaultSite
+	case "branch":
+		return &cfg.Branch
+	}
+	return &cfg.BranchCommand
+}
+
+// setting is this repository's value, or the global one.
+func (s *session) setting(ctx context.Context, name string) string {
+	if v := s.app.repo().Get(ctx, name); v != "" {
+		return v
+	}
+	return *globalSetting(s.cfg, name)
 }
 
 // setShortName sets a short name for a field, or removes it when value is "".
@@ -147,8 +183,8 @@ func (a *App) setShortName(name, value string) error {
 }
 
 func (a *App) checkSetting(ctx context.Context, name string, global bool) error {
-	if name != "project" && name != "site" {
-		return usagef("there's no setting %q; there's project, site and field.<name>", name)
+	if !slices.Contains(settings, name) {
+		return usagef("there's no setting %q; there's %s and field.<name>", name, strings.Join(settings, ", "))
 	}
 	if !global && !a.repo().Exists(ctx) {
 		return usagef("this isn't a git repository; add --global to set it everywhere")

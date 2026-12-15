@@ -28,6 +28,9 @@ type Site struct {
 type Config struct {
 	DefaultSite    string `yaml:"default_site,omitempty"`
 	DefaultProject string `yaml:"default_project,omitempty"`
+	// Branch is the template for branch names, and BranchCommand what makes a branch.
+	Branch        string `yaml:"branch,omitempty"`
+	BranchCommand string `yaml:"branch_command,omitempty"`
 	// Fields are short names for fields: one name, or several separated by commas to
 	// use whichever a project has.
 	Fields map[string]string `yaml:"fields,omitempty"`

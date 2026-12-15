@@ -54,3 +54,32 @@ func (r Repo) Unset(ctx context.Context, name string) error {
 	}
 	return err
 }
+
+// HasBranch says whether a local branch exists.
+func (r Repo) HasBranch(ctx context.Context, name string) bool {
+	_, err := r.git(ctx, "rev-parse", "--verify", "--quiet", "refs/heads/"+name)
+	return err == nil
+}
+
+// Switch changes to a branch, making it first if create is true.
+func (r Repo) Switch(ctx context.Context, name string, create bool) error {
+	args := []string{"switch", "--quiet", name}
+	if create {
+		args = []string{"switch", "--quiet", "--create", name}
+	}
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Dir = r.Dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return errors.New(strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// ValidBranch says whether git would accept a branch name. Without git, it says yes.
+func ValidBranch(ctx context.Context, name string) bool {
+	err := exec.CommandContext(ctx, "git", "check-ref-format", "--branch", name).Run()
+	if _, ok := errors.AsType[*exec.ExitError](err); ok {
+		return false
+	}
+	return true
+}

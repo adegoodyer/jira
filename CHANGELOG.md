@@ -7,5 +7,7 @@
 - `jira issue list` with filters, JQL, JSON and jq
 - `jira issue view`, which finds the issue from the git branch when you don't name one
 - `jira issue create`, `edit`, `assign`, `move` and `comment`, with descriptions and comments in Markdown
+- `jira issue start` and `create --start`: assign the issue to you, move it to In Progress and make its git branch
+- `jira issue branch-name`, and `jira config set branch` and `branch-command` to change how branches are named and made
 - `--field` for any field by name, `points` for story points, and short names of your own with `jira config set field.<name>`
 - `jira config set`, `unset` and `list` for the default project and site, per git repository or everywhere

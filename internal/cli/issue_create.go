@@ -60,7 +60,7 @@ func (o *commonFlags) set(ctx context.Context, cmd *cobra.Command, s *fieldSet) 
 func (a *App) issueCreateCmd() *cobra.Command {
 	var o commonFlags
 	var labels []string
-	var web bool
+	var web, start bool
 	var j jsonFlags
 	cmd := &cobra.Command{
 		Use:   "create",
@@ -74,23 +74,25 @@ whatever the project calls them. Add short names of your own with jira config se
 		Example: `  jira issue create
   jira issue create -t Bug --summary "Login times out" --assignee me
   jira issue create -t Story --summary "Dark mode" -f points=3 --parent ABC-40
-  jira issue create -t Task --summary "Upgrade" --description-file notes.md`,
+  jira issue create -t Task --summary "Upgrade" --description-file notes.md
+  jira issue create -t Task --summary "Upgrade" --start`,
 		Args: args(0, 0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := j.check(); err != nil {
 				return err
 			}
-			return explain(a.issueCreate(cmd, &o, labels, web, &j))
+			return explain(a.issueCreate(cmd, &o, labels, web, start, &j))
 		},
 	}
 	o.add(cmd)
 	cmd.Flags().StringArrayVarP(&labels, "label", "l", nil, "label; repeat for more")
 	cmd.Flags().BoolVarP(&web, "web", "w", false, "open it in the browser afterwards")
+	cmd.Flags().BoolVar(&start, "start", false, "then start it, as jira issue start does")
 	j.add(cmd)
 	return cmd
 }
 
-func (a *App) issueCreate(cmd *cobra.Command, o *commonFlags, labels []string, web bool, j *jsonFlags) error {
+func (a *App) issueCreate(cmd *cobra.Command, o *commonFlags, labels []string, web, start bool, j *jsonFlags) error {
 	ctx := cmd.Context()
 	description, _, err := o.text(a, cmd)
 	if err != nil {
@@ -190,6 +192,9 @@ func (a *App) issueCreate(cmd *cobra.Command, o *commonFlags, labels []string, w
 	}
 	if err == nil && web {
 		err = a.OpenURL(url)
+	}
+	if err == nil && start {
+		err = a.start(ctx, s, c, key, "", false)
 	}
 	return err
 }
