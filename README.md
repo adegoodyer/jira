@@ -2,6 +2,14 @@
 
 **Jira Cloud on the command line: quick, readable and easy to script.**
 
+[![CI](https://github.com/adegoodyer/jira/actions/workflows/ci.yml/badge.svg)](https://github.com/adegoodyer/jira/actions/workflows/ci.yml)
+[![govulncheck](https://github.com/adegoodyer/jira/actions/workflows/govulncheck.yml/badge.svg)](https://github.com/adegoodyer/jira/actions/workflows/govulncheck.yml)
+[![Release](https://img.shields.io/github/v/release/adegoodyer/jira)](https://github.com/adegoodyer/jira/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/adegoodyer/jira/total)](https://github.com/adegoodyer/jira/releases)
+[![Go version](https://img.shields.io/github/go-mod/go-version/adegoodyer/jira)](go.mod)
+[![Go Reference](https://pkg.go.dev/badge/github.com/adegoodyer/jira.svg)](https://pkg.go.dev/github.com/adegoodyer/jira)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 ```
 $ jira issue list
 KEY     TYPE   STATUS       PRIORITY  UPDATED  SUMMARY
@@ -9,7 +17,7 @@ APP-42  Bug    In Progress  High      3h ago   Login times out on slow connectio
 APP-57  Story  To Do        Medium    2d ago   Remember the last project
 ```
 
-> Early days: you can work with issues. Sprints, boards and the rest are on the [roadmap](docs/design.md#roadmap).
+> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. Sprints, boards and the rest are on the [roadmap](docs/design.md#roadmap); `jira api` reaches them already.
 >
 > Not made by or connected with Atlassian. [jira-cli](https://github.com/ankitpokhrel/jira-cli) also installs a command called `jira`; if you have both, the first on your `PATH` wins.
 
@@ -28,11 +36,21 @@ APP-57  Story  To Do        Medium    2d ago   Remember the last project
 - [Licence](#licence)
 
 ## Install
-Needs Go 1.27.5 or newer and [Task](https://taskfile.dev):
+Linux, macOS and Windows, on amd64 and arm64. Pick one:
 
 ```sh
+# with Go 1.27.5 or newer
+go install github.com/adegoodyer/jira@latest
+
+# or a release archive: unpack it and put jira on your PATH
+# https://github.com/adegoodyer/jira/releases/latest
+
+# or from a checkout (needs Go and Task: https://taskfile.dev)
 git clone https://github.com/adegoodyer/jira && cd jira && task install && cd -
 ```
+
+- each release has `checksums.txt` for checking the download
+- check it worked: `jira --version`
 
 Tab completion for bash (`jira completion --help` for others):
 
