@@ -17,7 +17,7 @@ APP-42  Bug    In Progress  High      3h ago   Login times out on slow connectio
 APP-57  Story  To Do        Medium    2d ago   Remember the last project
 ```
 
-> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. Project admin, fields and workflows are on the [roadmap](docs/design.md#roadmap); `jira api` reaches them already.
+> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. Fields and workflows are on the [roadmap](docs/design.md#roadmap); `jira api` reaches them already.
 >
 > Not made by or connected with Atlassian. [jira-cli](https://github.com/ankitpokhrel/jira-cli) also installs a command called `jira`; if you have both, the first on your `PATH` wins.
 
@@ -85,7 +85,7 @@ jira completion bash > ~/.local/share/bash-completion/completions/jira
    | `write:sprint:jira-software`      | making and changing sprints, and moving issues into them |
    | `write:board-scope:jira-software` | moving issues back to the backlog                        |
 
-   For versions and components, also `manage:jira-project`.
+   For versions, components and editing projects, also `manage:jira-project`; for creating and deleting projects, `manage:jira-configuration`.
 
 3. Log in with it:
 
@@ -271,6 +271,10 @@ Changed in the last day
 jira project list                         # on every site; --site for one
 jira project view ABC                     # lead, issue types, components and versions
 jira project view --web                   # the current project, in the browser
+jira project create SHOP --name "Shop app"          # team-managed scrum, led by you, unless you say
+jira project edit SHOP --lead "Bob Stone"
+jira project delete SHOP                  # to the trash, once you've typed its name
+jira project restore SHOP
 
 jira version list                         # unreleased first, with how many issues are done
 jira version view 1.4                     # and the issues it's the fix version of
@@ -285,6 +289,7 @@ jira component delete Web --move-to Frontend
 
 - listing projects also remembers them, so a new project's key finds its site straight away
 - creating, releasing and deleting versions and components needs the `manage:jira-project` scope, and deleting them needs the Administer projects permission in the project
+- `project edit` needs `manage:jira-project` too; `project create`, `delete` and `restore` need `manage:jira-configuration`, as a Jira admin
 
 ## Default Project
 ```sh

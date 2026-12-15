@@ -28,7 +28,7 @@ const Gateway = "api.atlassian.com"
 // AllScopes is what a token needs for everything the fake answers.
 var AllScopes = []string{"read:jira-work", "read:jira-user", "write:jira-work",
 	"read:board-scope:jira-software", "read:project:jira", "read:issue-details:jira", "read:sprint:jira-software",
-	"write:sprint:jira-software", "write:board-scope:jira-software", "manage:jira-project"}
+	"write:sprint:jira-software", "write:board-scope:jira-software", "manage:jira-project", "manage:jira-configuration"}
 
 // Token is a credential the fake accepts.
 type Token struct {
@@ -100,6 +100,8 @@ type Site struct {
 	// NotProjectAdmin refuses to delete versions and components, as Jira does without
 	// the Administer projects permission: with a 400.
 	NotProjectAdmin bool
+	// Trash holds the keys of deleted projects, which can be restored.
+	Trash []string
 }
 
 type Board struct {
@@ -288,8 +290,12 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 		need = "read:jira-user"
 	} else if req.Method != http.MethodGet && !isParse {
 		need = "write:jira-work"
-		if strings.HasPrefix(path, "/rest/api/3/version") || strings.HasPrefix(path, "/rest/api/3/component") {
+		switch {
+		case strings.HasPrefix(path, "/rest/api/3/version"), strings.HasPrefix(path, "/rest/api/3/component"),
+			strings.HasPrefix(path, "/rest/api/3/project/") && req.Method == http.MethodPut:
 			need = "manage:jira-project"
+		case strings.HasPrefix(path, "/rest/api/3/project"):
+			need = "manage:jira-configuration"
 		}
 	}
 	if gateway && !slices.Contains(site.Tokens[i].Scopes, need) {
@@ -494,8 +500,11 @@ func (s *Server) write(site *Site, method, path string, q url.Values, body map[s
 		return http.StatusBadRequest, []byte(site.WriteError)
 	}
 	parts := strings.Split(path, "/")
-	if parts[0] == "version" || parts[0] == "component" { // their descriptions are plain text
+	switch parts[0] { // their descriptions are plain text
+	case "version", "component":
 		return s.projectWrite(site, method, parts, q, body)
+	case "project":
+		return s.projectAdmin(site, method, parts, q, body)
 	}
 	s.checkText(body)
 	fields, _ := body["fields"].(map[string]any)
