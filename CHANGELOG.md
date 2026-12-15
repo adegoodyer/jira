@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- `jira project list`, on every site, and `jira project view`, with issue types, components and versions
+
 ## [0.2.0] - 2026-12-15
 
 ### Added

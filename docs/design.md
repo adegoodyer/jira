@@ -54,5 +54,9 @@
    - ✅ `issue attach`, `download`, `detach`
    - ✅ `issue clone`, `delete`
 3. **Projects and fields**
+   - ✅ `project list`, `view`
+   - `version list`, `create`, `release`, `delete`; `component list`, `create`, `delete`
+   - `project create`, `edit`, `delete`
+   - `field list`, `view`, `create`, `edit`, `delete`, and options for select fields
 4. **Workflows, screens and schemes**
 5. **1.0**, once those are solid. Homebrew before it
