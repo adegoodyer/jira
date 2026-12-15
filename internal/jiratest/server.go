@@ -28,7 +28,7 @@ const Gateway = "api.atlassian.com"
 // AllScopes is what a token needs for everything the fake answers.
 var AllScopes = []string{"read:jira-work", "read:jira-user", "write:jira-work",
 	"read:board-scope:jira-software", "read:project:jira", "read:issue-details:jira", "read:sprint:jira-software",
-	"write:sprint:jira-software", "write:board-scope:jira-software"}
+	"write:sprint:jira-software", "write:board-scope:jira-software", "manage:jira-project"}
 
 // Token is a credential the fake accepts.
 type Token struct {
@@ -95,6 +95,11 @@ type Site struct {
 	CantDelete bool
 	// ProjectInfo is what's known of a project beyond its key, as Jira describes it.
 	ProjectInfo map[string]string
+	Versions    []Version
+	Components  []Component
+	// NotProjectAdmin refuses to delete versions and components, as Jira does without
+	// the Administer projects permission: with a 400.
+	NotProjectAdmin bool
 }
 
 type Board struct {
@@ -283,6 +288,9 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 		need = "read:jira-user"
 	} else if req.Method != http.MethodGet && !isParse {
 		need = "write:jira-work"
+		if strings.HasPrefix(path, "/rest/api/3/version") || strings.HasPrefix(path, "/rest/api/3/component") {
+			need = "manage:jira-project"
+		}
 	}
 	if gateway && !slices.Contains(site.Tokens[i].Scopes, need) {
 		return http.StatusUnauthorized, []byte(`{"code":401,"message":"Unauthorized; scope does not match"}`)
@@ -341,6 +349,11 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 			values = append(values, site.project(s.t, p))
 		}
 		return http.StatusOK, encode(map[string]any{"values": values, "isLast": end == len(projects), "total": len(projects)})
+	case strings.HasPrefix(rest, "project/") && strings.Count(rest, "/") == 2:
+		parts := strings.Split(rest, "/")
+		return s.projectRead(site, parts[1], parts[2], q)
+	case strings.HasPrefix(rest, "version/"):
+		return s.versionRead(site, rest)
 	case strings.HasPrefix(rest, "project/") && strings.Count(rest, "/") == 1:
 		key := strings.TrimPrefix(rest, "project/")
 		if !slices.Contains(site.Projects, key) {
@@ -480,8 +493,11 @@ func (s *Server) write(site *Site, method, path string, q url.Values, body map[s
 	if site.WriteError != "" {
 		return http.StatusBadRequest, []byte(site.WriteError)
 	}
-	s.checkText(body)
 	parts := strings.Split(path, "/")
+	if parts[0] == "version" || parts[0] == "component" { // their descriptions are plain text
+		return s.projectWrite(site, method, parts, q, body)
+	}
+	s.checkText(body)
 	fields, _ := body["fields"].(map[string]any)
 	if parts[0] == "issueLink" {
 		return s.link(site, method, parts, body)
@@ -734,5 +750,5 @@ func (site *Site) project(t testing.TB, key string) json.RawMessage {
 	if info, ok := site.ProjectInfo[key]; ok {
 		return raw(t, info)
 	}
-	return encode(map[string]string{"key": key, "name": key + " project"})
+	return encode(map[string]string{"id": site.projectID(key), "key": key, "name": key + " project"})
 }

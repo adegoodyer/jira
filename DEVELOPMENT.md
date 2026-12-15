@@ -45,6 +45,7 @@ task install   # ~/go/bin/jira
 - **A link's ends are named backwards**: for "ABC-1 blocks ABC-2", ABC-1 is the `inwardIssue`. `jira.Link` takes them in reading order
 - **Files have no time limit**: uploads and downloads use `Client.transfer`, which only the context ends. An upload is never repeated, as its file can't be read twice
 - **Jira doesn't take back what it gives**: a field's value from an issue isn't always one a new issue takes. `jira.Clone` turns each kind it knows into the form for a new issue, and leaves the rest out
+- **"No permission" can come as a 400, 401 or 403**: go by Jira's message. A 401 with `errorMessages` is Jira refusing, not the gateway refusing the login (`Error.Explained`)
 - **Only repeat a change after a 429**: after anything else it may have been made
 - **Don't lose what someone typed**: if text from the editor can't be used, `keep` saves it and says where
 - **An editor can return before the file is saved**, as `code` does. `waitOption` has the option each one needs; for others it asks
