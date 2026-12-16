@@ -59,6 +59,6 @@
    - ✅ `version list`, `view`, `create`, `release`, `delete`; `component list`, `create`, `delete`
    - ✅ `project create`, `edit`, `delete`, `restore`
    - ✅ `field list`, `view`, `create`, `edit`, `delete`, `restore`
-   - options for select fields
+   - ✅ `field option list`, `add`, `rename`, `disable`, `enable`, `move`, `delete`; `field context list`, `create`, `edit`, `delete`
 4. **Workflows, screens and schemes**
 5. **1.0**, once those are solid. Homebrew before it

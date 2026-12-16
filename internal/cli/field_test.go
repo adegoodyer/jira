@@ -15,10 +15,10 @@ func fielded(site *jiratest.Site) *jiratest.Site {
 	site.Types = []jiratest.Type{{ID: "1", Name: "Task"}, {ID: "2", Name: "Bug"}}
 	site.Fields = []jiratest.Field{
 		{ID: "customfield_10005", Name: "Change type", Description: "How <b>risky</b>", Type: "select", Screens: 2,
-			Contexts: []jiratest.FieldContext{{ID: "10105", Name: "Default", Options: []string{"Standard", "Normal", "Emergency"}}}},
+			Contexts: []jiratest.FieldContext{{ID: "10105", Name: "Default", Options: jiratest.Options("Standard", "Normal", "Emergency")}}},
 		{ID: "customfield_10010", Name: "Area", Type: "select", Screens: 1, Contexts: []jiratest.FieldContext{
-			{ID: "1", Name: "Shop", Projects: []string{"APP"}, IssueTypes: []string{"2"}, Options: []string{"Checkout", "Search"}},
-			{ID: "2", Name: "Everywhere else", Options: []string{"General"}}}},
+			{ID: "1", Name: "Shop", Projects: []string{"APP"}, IssueTypes: []string{"2"}, Options: jiratest.Options("Checkout", "Search")},
+			{ID: "2", Name: "Everywhere else", Options: jiratest.Options("General")}}},
 		{ID: "customfield_10020", Name: "Sprint", Type: "gh-sprint", Locked: true, Screens: 3, Contexts: []jiratest.FieldContext{{ID: "3", Name: "Default"}}},
 		{ID: "customfield_10036", Name: "Design", Type: "designcf", Locked: true, Contexts: []jiratest.FieldContext{{ID: "4", Name: "Default"}}},
 		{ID: "customfield_10042", Name: "Design", Type: "designcf", Locked: true, Contexts: []jiratest.FieldContext{{ID: "5", Name: "Default"}}},
@@ -101,7 +101,7 @@ func TestFieldCreate(t *testing.T) {
 	if got := e.made("field"); got != `{"description":"How bad","name":"Risk","searcherKey":"com.atlassian.jira.plugin.system.customfieldtypes:multiselectsearcher","type":"com.atlassian.jira.plugin.system.customfieldtypes:select"}` {
 		t.Errorf("sent %s", got)
 	}
-	if got := site.Fields[len(site.Fields)-1].Contexts[0].Options; strings.Join(got, ",") != "Low,High" {
+	if got := site.Fields[len(site.Fields)-1].Contexts[0].Options; len(got) != 2 || got[0].Value != "Low" || got[1].Value != "High" {
 		t.Errorf("options %v", got)
 	}
 	e.ok("field", "create", "Due by", "--type", "date")

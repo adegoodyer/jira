@@ -294,3 +294,99 @@ func (c *Client) TrashField(ctx context.Context, id string) error {
 func (c *Client) RestoreField(ctx context.Context, id string) error {
 	return c.send(ctx, request{method: http.MethodPost, scope: scopeJiraAdmin, path: "field/" + url.PathEscape(id) + "/restore", changes: true})
 }
+
+func contextPath(field, contextID string) string {
+	return "field/" + url.PathEscape(field) + "/context/" + url.PathEscape(contextID)
+}
+
+func (c *Client) admin(ctx context.Context, method, path string, body, out any) error {
+	return c.send(ctx, request{method: method, scope: scopeJiraAdmin, path: path, body: body, out: out, changes: true})
+}
+
+// UpdateOptions renames, disables or enables options, by ID.
+func (c *Client) UpdateOptions(ctx context.Context, field, contextID string, opts []FieldOption) error {
+	var body []map[string]any
+	for _, o := range opts {
+		body = append(body, map[string]any{"id": o.ID, "value": o.Value, "disabled": o.Disabled})
+	}
+	return c.admin(ctx, http.MethodPut, contextPath(field, contextID)+"/option", map[string]any{"options": body}, nil)
+}
+
+func (c *Client) DeleteOption(ctx context.Context, field, contextID, optionID string) error {
+	return c.admin(ctx, http.MethodDelete, contextPath(field, contextID)+"/option/"+url.PathEscape(optionID), nil, nil)
+}
+
+// MoveOptions puts options first, last, or after another, by ID: position is First,
+// Last or "".
+func (c *Client) MoveOptions(ctx context.Context, field, contextID string, ids []string, position, after string) error {
+	body := map[string]any{"customFieldOptionIds": ids}
+	if after != "" {
+		body["after"] = after
+	} else {
+		body["position"] = position
+	}
+	return c.admin(ctx, http.MethodPut, contextPath(field, contextID)+"/option/move", body, nil)
+}
+
+// CreateContext makes a context for projects and issue types, by ID; none of
+// either means all of them. It returns the new context's ID.
+func (c *Client) CreateContext(ctx context.Context, field, name, description string, projectIDs, typeIDs []string) (string, error) {
+	body := map[string]any{"name": name, "projectIds": append([]string{}, projectIDs...), "issueTypeIds": append([]string{}, typeIDs...)}
+	if description != "" {
+		body["description"] = description
+	}
+	var out struct{ ID string }
+	err := c.admin(ctx, http.MethodPost, "field/"+url.PathEscape(field)+"/context", body, &out)
+	return out.ID, err
+}
+
+// EditContext changes a context's name or description; nil leaves one as it is.
+func (c *Client) EditContext(ctx context.Context, field, contextID string, name, description *string) error {
+	body := map[string]any{}
+	if name != nil {
+		body["name"] = *name
+	}
+	if description != nil {
+		body["description"] = *description
+	}
+	return c.admin(ctx, http.MethodPut, contextPath(field, contextID), body, nil)
+}
+
+func (c *Client) DeleteContext(ctx context.Context, field, contextID string) error {
+	return c.admin(ctx, http.MethodDelete, contextPath(field, contextID), nil, nil)
+}
+
+// ContextProjects adds projects to a context, or removes them, by ID.
+func (c *Client) ContextProjects(ctx context.Context, field, contextID string, ids []string, add bool) error {
+	if add {
+		return c.admin(ctx, http.MethodPut, contextPath(field, contextID)+"/project", map[string]any{"projectIds": ids}, nil)
+	}
+	return c.admin(ctx, http.MethodPost, contextPath(field, contextID)+"/project/remove", map[string]any{"projectIds": ids}, nil)
+}
+
+// ContextTypes adds issue types to a context, or removes them, by ID.
+func (c *Client) ContextTypes(ctx context.Context, field, contextID string, ids []string, add bool) error {
+	if add {
+		return c.admin(ctx, http.MethodPut, contextPath(field, contextID)+"/issuetype", map[string]any{"issueTypeIds": ids}, nil)
+	}
+	return c.admin(ctx, http.MethodPost, contextPath(field, contextID)+"/issuetype/remove", map[string]any{"issueTypeIds": ids}, nil)
+}
+
+// SiteIssueTypes returns the issue types every company-managed project can use, by
+// name; a team-managed project's own types aren't among them.
+func (c *Client) SiteIssueTypes(ctx context.Context) ([]IssueType, error) {
+	var all []struct {
+		IssueType
+		Scope *struct{ Type string }
+	}
+	if err := c.get(ctx, "read:jira-work", "issuetype", nil, &all); err != nil {
+		return nil, err
+	}
+	var out []IssueType
+	for _, t := range all {
+		if t.Scope == nil {
+			out = append(out, t.IssueType)
+		}
+	}
+	return out, nil
+}

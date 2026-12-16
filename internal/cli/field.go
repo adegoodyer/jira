@@ -19,7 +19,7 @@ import (
 
 func (a *App) fieldCmd() *cobra.Command {
 	return group("field", "See and manage custom fields", a.fieldListCmd(), a.fieldViewCmd(), a.fieldCreateCmd(),
-		a.fieldEditCmd(), a.fieldDeleteCmd(), a.fieldRestoreCmd())
+		a.fieldEditCmd(), a.fieldDeleteCmd(), a.fieldRestoreCmd(), a.fieldOptionCmd(), a.fieldContextCmd())
 }
 
 // site is the client for something that belongs to a whole site: --site, this
