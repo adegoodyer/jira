@@ -17,7 +17,7 @@ APP-42  Bug    In Progress  High      3h ago   Login times out on slow connectio
 APP-57  Story  To Do        Medium    2d ago   Remember the last project
 ```
 
-> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. Workflows and screens are on the [roadmap](docs/design.md#roadmap); `jira api` reaches them already.
+> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. Editing workflows, screens and schemes is on the [roadmap](docs/design.md#roadmap); `jira api` reaches them already.
 >
 > Not made by or connected with Atlassian. [jira-cli](https://github.com/ankitpokhrel/jira-cli) also installs a command called `jira`; if you have both, the first on your `PATH` wins.
 
@@ -35,6 +35,7 @@ APP-57  Story  To Do        Medium    2d ago   Remember the last project
 - [What Needs You](#what-needs-you)
 - [Projects](#projects)
 - [Custom Fields](#custom-fields)
+- [Workflows](#workflows)
 - [Default Project](#default-project)
 - [Several Sites](#several-sites)
 - [Scripts and CI](#scripts-and-ci)
@@ -274,7 +275,7 @@ jira project view ABC                     # lead, issue types, components and ve
 jira project view --web                   # the current project, in the browser
 jira project create SHOP --name "Shop app"          # team-managed scrum, led by you, unless you say
 jira project edit SHOP --lead "Bob Stone"
-jira project delete SHOP                  # to the trash, once you've typed its name
+jira project delete SHOP                  # to the trash, once you've typed its name; a company-managed one's schemes stay
 jira project restore SHOP
 
 jira version list                         # unreleased first, with how many issues are done
@@ -314,6 +315,15 @@ jira field context edit Area Shop --add-project WEB
 - a new field isn't on any screen, so it can't be set on issues until it's added to one in Jira's settings
 - a field's contexts say which projects and issue types it's for, each with options of its own: `--context` picks one, or `-p` the one for a project
 - team-managed projects have fields of their own, so a site's field can't be set up for them
+
+## Workflows
+```sh
+jira workflow list
+jira workflow view "Bug flow"             # its statuses, the transitions between them, and who uses it
+jira workflow statuses -p ABC             # the statuses a project's issues can have
+```
+
+- these need `manage:jira-configuration`, as a Jira admin, apart from `workflow statuses`
 
 ## Default Project
 ```sh

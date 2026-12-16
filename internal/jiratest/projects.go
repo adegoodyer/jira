@@ -63,6 +63,8 @@ func (s *Server) projectRead(site *Site, key, what string, q url.Values) (int, [
 	}
 	var all []map[string]any
 	switch what {
+	case "statuses":
+		return site.projectStatuses(key)
 	case "version":
 		for _, v := range site.Versions {
 			if v.Project == key {

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+- `jira workflow list`, `view`, with its statuses, transitions and the projects that use it, and `statuses`
+
+### Changed
+- `jira project delete` says that a company-managed project's workflow and schemes stay
+
 ## [0.3.0] - 2026-12-16
 
 ### Added

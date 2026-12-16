@@ -94,7 +94,7 @@ func TestProjectDelete(t *testing.T) {
 	e.run("project", "delete", "APP").fails(t, exitUsage, "type its name", `--confirm "Shop app"`)
 	e.run("project", "delete", "APP", "--confirm", "Shop").fails(t, exitUsage, `--confirm has to be its name, "Shop app"`)
 	r := e.ok("project", "delete", "APP", "--confirm", "Shop app")
-	has(t, r.err, "Moved APP to the trash. Restore it within 60 days with: jira project restore APP")
+	has(t, r.err, "Moved APP to the trash. Restore it within 60 days with: jira project restore APP", "Its workflow and schemes stay")
 	if !slices.Contains(site.Trash, "APP") {
 		t.Error("not in the trash")
 	}

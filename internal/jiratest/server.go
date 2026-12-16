@@ -103,8 +103,10 @@ type Site struct {
 	// Trash holds the keys of deleted projects, which can be restored.
 	Trash []string
 	// Fields are the custom fields.
-	Fields []Field
-	seq    int
+	Fields    []Field
+	Statuses  []Status
+	Workflows []Workflow
+	seq       int
 }
 
 type Board struct {
@@ -302,7 +304,8 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 		case strings.HasPrefix(path, "/rest/api/3/project"), strings.HasPrefix(path, "/rest/api/3/field"):
 			need = "manage:jira-configuration"
 		}
-	} else if strings.HasPrefix(path, "/rest/api/3/field/") && strings.Contains(path, "/context") {
+	} else if strings.HasPrefix(path, "/rest/api/3/workflow") ||
+		strings.HasPrefix(path, "/rest/api/3/field/") && strings.Contains(path, "/context") {
 		need = "manage:jira-configuration" // even to read
 	}
 	if gateway && !slices.Contains(site.Tokens[i].Scopes, need) {
@@ -337,6 +340,8 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 	switch {
 	case rest == "myself":
 		return http.StatusOK, encode(user(site.Me))
+	case rest == "status", rest == "workflows/search", strings.HasPrefix(rest, "workflow/"):
+		return s.workflowRead(site, rest, q)
 	case rest == "field", strings.HasPrefix(rest, "field/"):
 		return s.fieldRead(site, rest, q)
 	case rest == "issuetype":

@@ -245,6 +245,9 @@ func (a *App) projectDelete(ctx context.Context, key, confirm string, confirmed 
 		return err
 	}
 	a.done("Moved %s to the trash. Restore it within 60 days with: jira project restore %s", key, key)
+	if p.Managed == "company" {
+		a.notef("Its workflow and schemes stay, as Jira keeps them when a company-managed project goes")
+	}
 	return s.remember(c.Host, key, false)
 }
 
