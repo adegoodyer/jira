@@ -17,7 +17,7 @@ APP-42  Bug    In Progress  High      3h ago   Login times out on slow connectio
 APP-57  Story  To Do        Medium    2d ago   Remember the last project
 ```
 
-> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. Schemes are on the [roadmap](docs/design.md#roadmap); `jira api` reaches them already.
+> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. What's next is on the [roadmap](docs/design.md#roadmap); `jira api` reaches the rest of Jira's API already.
 >
 > Not made by or connected with Atlassian. [jira-cli](https://github.com/ankitpokhrel/jira-cli) also installs a command called `jira`; if you have both, the first on your `PATH` wins.
 
@@ -37,6 +37,7 @@ APP-57  Story  To Do        Medium    2d ago   Remember the last project
 - [Custom Fields](#custom-fields)
 - [Workflows](#workflows)
 - [Screens](#screens)
+- [Schemes](#schemes)
 - [Default Project](#default-project)
 - [Several Sites](#several-sites)
 - [Scripts and CI](#scripts-and-ci)
@@ -347,6 +348,18 @@ jira screen tab add "ABC: Scrum Bug Screen" Estimates     # rename, move --to an
 
 - these need `manage:jira-project`
 - a field is its name or ID, as in `jira field view`; one the screen has already is left where it is
+
+## Schemes
+```sh
+jira project schemes ABC                  # the workflow, issue type, screen, field, permission, notification and security schemes it uses
+jira scheme list workflow                 # and which projects use each; issue-type, permission, notification...
+jira scheme assign permission "Locked down" -p ABC                # asks first
+jira scheme assign workflow "Bug flows" -p ABC --map "In Review=In Progress"
+```
+
+- switching a workflow scheme moves the project's issues to the new workflows' statuses: when it hasn't all of them, `--map` says where issues in each go, and the error lists the project's statuses
+- a team-managed project sets itself up, so it doesn't use shared schemes apart from its own permission, notification and security ones
+- seeing and changing them needs `manage:jira-configuration`, as a Jira admin, apart from permission schemes
 
 ## Default Project
 ```sh

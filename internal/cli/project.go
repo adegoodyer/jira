@@ -16,7 +16,7 @@ import (
 
 func (a *App) projectCmd() *cobra.Command {
 	return group("project", "See and manage projects", a.projectListCmd(), a.projectViewCmd(), a.projectCreateCmd(),
-		a.projectEditCmd(), a.projectDeleteCmd(), a.projectRestoreCmd())
+		a.projectEditCmd(), a.projectDeleteCmd(), a.projectRestoreCmd(), a.projectSchemesCmd())
 }
 
 func (a *App) projectListCmd() *cobra.Command {

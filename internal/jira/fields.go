@@ -157,7 +157,9 @@ type FieldOption struct {
 	Parent string `json:"parent,omitempty"`
 }
 
-// pages reads every page of a list that pages with startAt and isLast, size at a time.
+// pages reads every page of a list that pages with startAt and isLast, size at a
+// time. A list without isLast or total isn't paged at all: some of Jira's aren't,
+// and give the same values whatever startAt says.
 func pages[T any](ctx context.Context, c *Client, scope, path string, q url.Values, size int, each func(T)) error {
 	if q == nil {
 		q = url.Values{}
@@ -166,7 +168,8 @@ func pages[T any](ctx context.Context, c *Client, scope, path string, q url.Valu
 	for start := 0; ; {
 		q.Set("startAt", strconv.Itoa(start))
 		var page struct {
-			IsLast bool
+			IsLast *bool
+			Total  *int
 			Values []T
 		}
 		if err := c.get(ctx, scope, path, q, &page); err != nil {
@@ -176,7 +179,10 @@ func pages[T any](ctx context.Context, c *Client, scope, path string, q url.Valu
 			each(v)
 		}
 		start += len(page.Values)
-		if page.IsLast || len(page.Values) == 0 {
+		switch {
+		case page.IsLast == nil && page.Total == nil, len(page.Values) == 0:
+			return nil
+		case page.IsLast != nil && *page.IsLast, page.Total != nil && start >= *page.Total:
 			return nil
 		}
 	}

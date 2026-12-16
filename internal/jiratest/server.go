@@ -113,6 +113,7 @@ type Site struct {
 	Saved         []map[string]any
 	Screens       []Screen
 	ScreenSchemes []ScreenScheme
+	Schemes       []Scheme
 	seq           int
 }
 
@@ -228,6 +229,13 @@ func (s *Server) RoundTrip(req *http.Request) (*http.Response, error) {
 	s.Requests = append(s.Requests, r)
 	status, body := s.answer(req, r.Body)
 	h := http.Header{"Content-Type": {"application/json"}}
+	if status == http.StatusSeeOther { // a task was started: the client is sent to it
+		var task struct{ ID string }
+		_ = json.Unmarshal(body, &task)
+		u := *req.URL
+		u.Path, u.RawQuery = u.Path[:strings.Index(u.Path, "/rest/api/3/")]+"/rest/api/3/task/"+task.ID, ""
+		h.Set("Location", u.String())
+	}
 	if status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable {
 		h.Set("Retry-After", "0")
 	}
@@ -308,9 +316,12 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 		case strings.HasPrefix(path, "/rest/api/3/version"), strings.HasPrefix(path, "/rest/api/3/component"), strings.HasPrefix(path, "/rest/api/3/screens"),
 			strings.HasPrefix(path, "/rest/api/3/project/") && req.Method == http.MethodPut:
 			need = "manage:jira-project"
-		case strings.HasPrefix(path, "/rest/api/3/project"), strings.HasPrefix(path, "/rest/api/3/field"), strings.HasPrefix(path, "/rest/api/3/workflows"):
+		case strings.HasPrefix(path, "/rest/api/3/project"), strings.HasPrefix(path, "/rest/api/3/field"), strings.HasPrefix(path, "/rest/api/3/workflows"),
+			adminScheme(path):
 			need = "manage:jira-configuration"
 		}
+	} else if adminScheme(path) {
+		need = "manage:jira-configuration" // even to read
 	} else if strings.HasPrefix(path, "/rest/api/3/screens") || strings.HasPrefix(path, "/rest/api/3/screenscheme") {
 		need = "manage:jira-project" // even to read
 	} else if strings.HasPrefix(path, "/rest/api/3/workflow") || strings.HasPrefix(path, "/rest/api/3/statuses") ||
@@ -351,6 +362,9 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 		return http.StatusOK, encode(user(site.Me))
 	case rest == "status", rest == "workflows/search", rest == "statuses/search", strings.HasPrefix(rest, "workflow/"):
 		return s.workflowRead(site, rest, q)
+	case rest == "screenscheme" && len(site.Schemes) > 0, strings.HasPrefix(rest, "task/"),
+		schemePaths[strings.Split(rest, "/")[0]] != "" && rest != "screenscheme":
+		return s.schemeRead(site, rest, q)
 	case rest == "screens", rest == "screenscheme", strings.HasPrefix(rest, "screens/"):
 		return s.screenRead(site, rest, q)
 	case rest == "field", strings.HasPrefix(rest, "field/"):
@@ -546,6 +560,8 @@ func (s *Server) write(site *Site, method, path string, q url.Values, body map[s
 		return s.workflowWrite(site, path, body)
 	case "screens":
 		return s.screenWrite(site, method, parts, body)
+	case "workflowscheme", "issuetypescheme", "issuetypescreenscheme", "fieldconfigurationscheme":
+		return s.schemeWrite(site, method, parts, body)
 	}
 	s.checkText(body)
 	fields, _ := body["fields"].(map[string]any)
