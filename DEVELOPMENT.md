@@ -49,7 +49,7 @@ task install   # ~/go/bin/jira
 - **Jira doesn't take back what it gives**: a field's value from an issue isn't always one a new issue takes. `jira.Clone` turns each kind it knows into the form for a new issue, and leaves the rest out
 - **"No permission" can come as a 400, 401 or 403**: go by Jira's message. A 401 with `errorMessages` is Jira refusing, not the gateway refusing the login (`Error.Explained`)
 - **Asking for a field's options is a 400 when it has none**: `Contexts` takes that as no options
-- **A new custom field isn't found by JQL at first**, though its searcher is set (seen 2026-12-16, still after 3 minutes); don't test searching straight after `field create`
+- **A new select or date field isn't found by JQL at first**, though its searcher is set: not after minutes, nor on a screen no project uses. A new text field is found at once (seen 2026-12-16). Don't test searching straight after `field create`
 - **Field contexts conflict on a project and issue type**: two contexts can't both cover the same project for the same issue type, where every project and every issue type count as values of their own. A team-managed project in a context is "not found", so `projectIDs` refuses it first
 - **A transition's `jira.i18n.title` property beats its name**: `workflowfile` drops it when a transition is renamed. A workflow update can't rename the workflow, and has to list every status it uses, new ones with a category and no ID
 - **A status a workflow update makes belongs to the whole site**, and stays when the workflow stops using it

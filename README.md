@@ -17,7 +17,7 @@ APP-42  Bug    In Progress  High      3h ago   Login times out on slow connectio
 APP-57  Story  To Do        Medium    2d ago   Remember the last project
 ```
 
-> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. Screens and schemes are on the [roadmap](docs/design.md#roadmap); `jira api` reaches them already.
+> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. Schemes are on the [roadmap](docs/design.md#roadmap); `jira api` reaches them already.
 >
 > Not made by or connected with Atlassian. [jira-cli](https://github.com/ankitpokhrel/jira-cli) also installs a command called `jira`; if you have both, the first on your `PATH` wins.
 
@@ -36,6 +36,7 @@ APP-57  Story  To Do        Medium    2d ago   Remember the last project
 - [Projects](#projects)
 - [Custom Fields](#custom-fields)
 - [Workflows](#workflows)
+- [Screens](#screens)
 - [Default Project](#default-project)
 - [Several Sites](#several-sites)
 - [Scripts and CI](#scripts-and-ci)
@@ -333,6 +334,19 @@ jira workflow create flow.yaml --name "Bug flow, with review"
 - the file has statuses by name, and transitions from `any`, `create` or a list of statuses; rules are Jira's own, as it gave them
 - a new status needs a category: `{name: Blocked, category: in-progress}`
 - a file has to be of the workflow as it is: if someone's changed it since the export, export it again
+
+## Screens
+```sh
+jira screen list --search bug
+jira screen view "ABC: Scrum Bug Screen"  # its tabs and fields, and the screen schemes that use it
+jira screen field add "ABC: Scrum Bug Screen" Risk --tab Details
+jira screen field move "ABC: Scrum Bug Screen" Risk --after Priority
+jira screen field remove "ABC: Scrum Bug Screen" Environment
+jira screen tab add "ABC: Scrum Bug Screen" Estimates     # rename, move --to and remove too
+```
+
+- these need `manage:jira-project`
+- a field is its name or ID, as in `jira field view`; one the screen has already is left where it is
 
 ## Default Project
 ```sh
