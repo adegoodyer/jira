@@ -13,6 +13,8 @@ import (
 // Status is a status issues can have.
 type Status struct {
 	ID, Name string
+	// Unused is a status no project's workflow has yet, which the plain list leaves out.
+	Unused bool
 	// Category is new, indeterminate or done.
 	Category string
 	// Project is the key of the team-managed project it belongs to, or "".
@@ -62,6 +64,9 @@ func (s *Server) workflowRead(site *Site, rest string, q url.Values) (int, []byt
 	case rest == "status":
 		var all []map[string]any
 		for _, st := range site.Statuses {
+			if st.Unused {
+				continue
+			}
 			out := map[string]any{"id": st.ID, "name": st.Name, "description": "", "statusCategory": map[string]string{"key": st.Category}}
 			if st.Project != "" {
 				out["scope"] = site.scope(st.Project)

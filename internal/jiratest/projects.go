@@ -58,6 +58,9 @@ func component(c Component) map[string]any {
 
 // projectRead answers for a project's versions and components.
 func (s *Server) projectRead(site *Site, key, what string, q url.Values) (int, []byte) {
+	if k := site.keyOf(key); k != "" {
+		key = k // it can be the project's ID
+	}
 	if !slices.Contains(site.Projects, key) {
 		return http.StatusNotFound, encode(map[string]any{"errorMessages": []string{"No project could be found with key '" + key + "'."}})
 	}
@@ -65,6 +68,8 @@ func (s *Server) projectRead(site *Site, key, what string, q url.Values) (int, [
 	switch what {
 	case "statuses":
 		return site.projectStatuses(key)
+	case "permissionscheme", "notificationscheme", "issuesecuritylevelscheme":
+		return site.projectScheme(key, what)
 	case "version":
 		for _, v := range site.Versions {
 			if v.Project == key {
@@ -268,6 +273,16 @@ func (s *Server) projectAdmin(site *Site, method string, parts []string, q url.V
 		return http.StatusCreated, encode(map[string]any{"id": site.projectID(key), "key": key})
 	case !slices.Contains(site.Projects, parts[1]) && (len(parts) != 3 || !slices.Contains(site.Trash, parts[1])):
 		return http.StatusNotFound, encode(map[string]any{"errorMessages": []string{"No project could be found with key '" + parts[1] + "'."}})
+	case method == http.MethodPut && len(parts) == 3 && parts[2] == "permissionscheme":
+		if code, b := site.assign("permission", parts[1], fmt.Sprint(body["id"])); code != 0 {
+			return code, b
+		}
+		return http.StatusOK, nil
+	case method == http.MethodPut && len(parts) == 2 && body["notificationScheme"] != nil:
+		if code, b := site.assign("notification", parts[1], fmt.Sprint(body["notificationScheme"])); code != 0 {
+			return code, b
+		}
+		return http.StatusOK, site.project(s.t, parts[1])
 	case method == http.MethodPut && len(parts) == 2:
 		var info map[string]any
 		_ = json.Unmarshal(site.project(s.t, parts[1]), &info)

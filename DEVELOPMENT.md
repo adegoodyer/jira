@@ -53,6 +53,9 @@ task install   # ~/go/bin/jira
 - **Field contexts conflict on a project and issue type**: two contexts can't both cover the same project for the same issue type, where every project and every issue type count as values of their own. A team-managed project in a context is "not found", so `projectIDs` refuses it first
 - **A transition's `jira.i18n.title` property beats its name**: `workflowfile` drops it when a transition is renamed. A workflow update can't rename the workflow, and has to list every status it uses, new ones with a category and no ID
 - **A status a workflow update makes belongs to the whole site**, and stays when the workflow stops using it
+- **Some lists aren't paged**: `workflowscheme/project` gives just `values`, whatever `startAt` says. `pages` takes a list without `isLast` or `total` as whole; anything else would ask for ever
+- **`status` leaves out statuses no project uses**; `statuses/search` has them all
+- **A workflow scheme switch is a task**: Jira answers 303, Go follows it to the task, and `waitTask` waits. A task's `result` is an object. Jira wants status mappings for every issue type, and its error names types, not statuses
 - **Only repeat a change after a 429**: after anything else it may have been made
 - **Don't lose what someone typed**: if text from the editor can't be used, `keep` saves it and says where
 - **An editor can return before the file is saved**, as `code` does. `waitOption` has the option each one needs; for others it asks
