@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-16
+
 ### Added
 - `jira workflow list`, `view`, with its statuses, transitions and the projects that use it, and `statuses`
 - `jira workflow export`, `diff`, `validate`, `apply` and `create`: workflows edited as files, checked by Jira before they're changed
@@ -10,6 +12,7 @@
 
 ### Changed
 - `jira project delete` says that a company-managed project's workflow and schemes stay
+- screens need `manage:jira-project` on a token with scopes; workflows and most schemes need `manage:jira-configuration`, as a Jira admin. See [Log in](https://github.com/adegoodyer/jira#log-in). The rest works without them
 
 ## [0.3.0] - 2026-12-16
 
