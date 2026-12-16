@@ -17,7 +17,7 @@ APP-42  Bug    In Progress  High      3h ago   Login times out on slow connectio
 APP-57  Story  To Do        Medium    2d ago   Remember the last project
 ```
 
-> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. Fields and workflows are on the [roadmap](docs/design.md#roadmap); `jira api` reaches them already.
+> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. Field options, workflows and screens are on the [roadmap](docs/design.md#roadmap); `jira api` reaches them already.
 >
 > Not made by or connected with Atlassian. [jira-cli](https://github.com/ankitpokhrel/jira-cli) also installs a command called `jira`; if you have both, the first on your `PATH` wins.
 
@@ -34,6 +34,7 @@ APP-57  Story  To Do        Medium    2d ago   Remember the last project
 - [Epics and Sub-tasks](#epics-and-sub-tasks)
 - [What Needs You](#what-needs-you)
 - [Projects](#projects)
+- [Custom Fields](#custom-fields)
 - [Default Project](#default-project)
 - [Several Sites](#several-sites)
 - [Scripts and CI](#scripts-and-ci)
@@ -290,6 +291,21 @@ jira component delete Web --move-to Frontend
 - listing projects also remembers them, so a new project's key finds its site straight away
 - creating, releasing and deleting versions and components needs the `manage:jira-project` scope, and deleting them needs the Administer projects permission in the project
 - `project edit` needs `manage:jira-project` too; `project create`, `delete` and `restore` need `manage:jira-configuration`, as a Jira admin
+
+## Custom Fields
+```sh
+jira field list                           # custom fields; --all adds Jira's own, --search narrows it
+jira field view "Story Points"            # its type, JQL name, and each context's projects, issue types and options
+jira field create Risk --type select --option Low --option High
+jira field edit Risk --description "How bad it could be"
+jira field delete Risk                    # to the trash, with its values, once you've typed its name
+jira field restore customfield_10050
+```
+
+- a field is its name, or its ID: `customfield_10050`, `10050` or `cf[10050]`
+- locked fields belong to Jira or an app, and can't be changed
+- these need `manage:jira-configuration`, as a Jira admin, apart from `list` and the basics in `view`
+- a new field isn't on any screen, so it can't be set on issues until it's added to one in Jira's settings
 
 ## Default Project
 ```sh

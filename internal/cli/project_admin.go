@@ -237,22 +237,9 @@ func (a *App) projectDelete(ctx context.Context, key, confirm string, confirmed 
 		return jira.ErrNoProject{Key: key, Host: c.Host}
 	}
 	p := found[0]
-	switch {
-	case confirmed:
-		if strings.TrimSpace(confirm) != p.Name {
-			return usagef("--confirm has to be its name, %q", p.Name)
-		}
-	case a.Prompt == nil:
-		return usagef("deleting a project needs you to type its name\nWith nobody to ask, give it with: --confirm %q", p.Name)
-	default:
-		answer, err := a.Prompt.Ask(fmt.Sprintf("Delete %s, %s, and its %s? To go ahead, type its name", key, term.Line(p.Name), plural(p.Issues, "issue")))
-		if err != nil {
-			return err
-		}
-		if strings.TrimSpace(answer) != p.Name {
-			a.notef("Nothing changed")
-			return errReported
-		}
+	question := fmt.Sprintf("Delete %s, %s, and its %s? To go ahead, type its name", key, term.Line(p.Name), plural(p.Issues, "issue"))
+	if err := a.typeName(p.Name, confirm, confirmed, question); err != nil {
+		return err
 	}
 	if err := c.DeleteProject(ctx, key); err != nil {
 		return err

@@ -102,6 +102,8 @@ type Site struct {
 	NotProjectAdmin bool
 	// Trash holds the keys of deleted projects, which can be restored.
 	Trash []string
+	// Fields are the custom fields.
+	Fields []Field
 }
 
 type Board struct {
@@ -294,9 +296,11 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 		case strings.HasPrefix(path, "/rest/api/3/version"), strings.HasPrefix(path, "/rest/api/3/component"),
 			strings.HasPrefix(path, "/rest/api/3/project/") && req.Method == http.MethodPut:
 			need = "manage:jira-project"
-		case strings.HasPrefix(path, "/rest/api/3/project"):
+		case strings.HasPrefix(path, "/rest/api/3/project"), strings.HasPrefix(path, "/rest/api/3/field"):
 			need = "manage:jira-configuration"
 		}
+	} else if strings.HasPrefix(path, "/rest/api/3/field/") && strings.Contains(path, "/context") {
+		need = "manage:jira-configuration" // even to read
 	}
 	if gateway && !slices.Contains(site.Tokens[i].Scopes, need) {
 		return http.StatusUnauthorized, []byte(`{"code":401,"message":"Unauthorized; scope does not match"}`)
@@ -330,6 +334,14 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 	switch {
 	case rest == "myself":
 		return http.StatusOK, encode(user(site.Me))
+	case rest == "field", strings.HasPrefix(rest, "field/"):
+		return s.fieldRead(site, rest, q)
+	case rest == "issuetype":
+		var all []map[string]string
+		for _, t := range site.Types {
+			all = append(all, map[string]string{"id": t.ID, "name": t.Name})
+		}
+		return http.StatusOK, encode(all)
 	case rest == "attachment/meta":
 		limit := cmp.Or(site.UploadLimit, 1<<20)
 		return http.StatusOK, encode(map[string]any{"enabled": limit > 0, "uploadLimit": max(limit, 0)})
@@ -505,6 +517,8 @@ func (s *Server) write(site *Site, method, path string, q url.Values, body map[s
 		return s.projectWrite(site, method, parts, q, body)
 	case "project":
 		return s.projectAdmin(site, method, parts, q, body)
+	case "field":
+		return s.fieldWrite(site, method, parts, body)
 	}
 	s.checkText(body)
 	fields, _ := body["fields"].(map[string]any)
