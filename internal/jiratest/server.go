@@ -110,8 +110,10 @@ type Site struct {
 	// "ERROR: message" or "WARNING: message".
 	WorkflowProblems []string
 	// Saved are the workflow changes made.
-	Saved []map[string]any
-	seq   int
+	Saved         []map[string]any
+	Screens       []Screen
+	ScreenSchemes []ScreenScheme
+	seq           int
 }
 
 type Board struct {
@@ -303,12 +305,14 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 	} else if req.Method != http.MethodGet && !isParse {
 		need = "write:jira-work"
 		switch {
-		case strings.HasPrefix(path, "/rest/api/3/version"), strings.HasPrefix(path, "/rest/api/3/component"),
+		case strings.HasPrefix(path, "/rest/api/3/version"), strings.HasPrefix(path, "/rest/api/3/component"), strings.HasPrefix(path, "/rest/api/3/screens"),
 			strings.HasPrefix(path, "/rest/api/3/project/") && req.Method == http.MethodPut:
 			need = "manage:jira-project"
 		case strings.HasPrefix(path, "/rest/api/3/project"), strings.HasPrefix(path, "/rest/api/3/field"), strings.HasPrefix(path, "/rest/api/3/workflows"):
 			need = "manage:jira-configuration"
 		}
+	} else if strings.HasPrefix(path, "/rest/api/3/screens") || strings.HasPrefix(path, "/rest/api/3/screenscheme") {
+		need = "manage:jira-project" // even to read
 	} else if strings.HasPrefix(path, "/rest/api/3/workflow") || strings.HasPrefix(path, "/rest/api/3/statuses") ||
 		strings.HasPrefix(path, "/rest/api/3/field/") && strings.Contains(path, "/context") {
 		need = "manage:jira-configuration" // even to read
@@ -347,6 +351,8 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 		return http.StatusOK, encode(user(site.Me))
 	case rest == "status", rest == "workflows/search", rest == "statuses/search", strings.HasPrefix(rest, "workflow/"):
 		return s.workflowRead(site, rest, q)
+	case rest == "screens", rest == "screenscheme", strings.HasPrefix(rest, "screens/"):
+		return s.screenRead(site, rest, q)
 	case rest == "field", strings.HasPrefix(rest, "field/"):
 		return s.fieldRead(site, rest, q)
 	case rest == "issuetype":
@@ -538,6 +544,8 @@ func (s *Server) write(site *Site, method, path string, q url.Values, body map[s
 		return s.fieldWrite(site, method, parts, body)
 	case "workflows":
 		return s.workflowWrite(site, path, body)
+	case "screens":
+		return s.screenWrite(site, method, parts, body)
 	}
 	s.checkText(body)
 	fields, _ := body["fields"].(map[string]any)

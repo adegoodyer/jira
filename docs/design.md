@@ -65,6 +65,6 @@
 4. **Workflows, screens and schemes**
    - ✅ `workflow list`, `view`, `statuses`
    - ✅ `workflow export`, `validate`, `diff`, `apply`, `create`
-   - `screen list`, `view`, and their tabs and fields
+   - ✅ `screen list`, `view`; `screen field add`, `remove`, `move`; `screen tab add`, `rename`, `move`, `remove`
    - `project schemes`, scheme lists, and switching a project's permission or workflow scheme
 5. **1.0**, once those are solid. Homebrew before it

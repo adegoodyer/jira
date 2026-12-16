@@ -5,6 +5,7 @@
 ### Added
 - `jira workflow list`, `view`, with its statuses, transitions and the projects that use it, and `statuses`
 - `jira workflow export`, `diff`, `validate`, `apply` and `create`: workflows edited as files, checked by Jira before they're changed
+- `jira screen list` and `view`, `jira screen field add`, `remove` and `move`, and `jira screen tab add`, `rename`, `move` and `remove`
 
 ### Changed
 - `jira project delete` says that a company-managed project's workflow and schemes stay
