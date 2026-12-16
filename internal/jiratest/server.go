@@ -106,7 +106,12 @@ type Site struct {
 	Fields    []Field
 	Statuses  []Status
 	Workflows []Workflow
-	seq       int
+	// WorkflowProblems are what Jira's own checks find in any workflow change, as
+	// "ERROR: message" or "WARNING: message".
+	WorkflowProblems []string
+	// Saved are the workflow changes made.
+	Saved []map[string]any
+	seq   int
 }
 
 type Board struct {
@@ -301,10 +306,10 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 		case strings.HasPrefix(path, "/rest/api/3/version"), strings.HasPrefix(path, "/rest/api/3/component"),
 			strings.HasPrefix(path, "/rest/api/3/project/") && req.Method == http.MethodPut:
 			need = "manage:jira-project"
-		case strings.HasPrefix(path, "/rest/api/3/project"), strings.HasPrefix(path, "/rest/api/3/field"):
+		case strings.HasPrefix(path, "/rest/api/3/project"), strings.HasPrefix(path, "/rest/api/3/field"), strings.HasPrefix(path, "/rest/api/3/workflows"):
 			need = "manage:jira-configuration"
 		}
-	} else if strings.HasPrefix(path, "/rest/api/3/workflow") ||
+	} else if strings.HasPrefix(path, "/rest/api/3/workflow") || strings.HasPrefix(path, "/rest/api/3/statuses") ||
 		strings.HasPrefix(path, "/rest/api/3/field/") && strings.Contains(path, "/context") {
 		need = "manage:jira-configuration" // even to read
 	}
@@ -340,7 +345,7 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 	switch {
 	case rest == "myself":
 		return http.StatusOK, encode(user(site.Me))
-	case rest == "status", rest == "workflows/search", strings.HasPrefix(rest, "workflow/"):
+	case rest == "status", rest == "workflows/search", rest == "statuses/search", strings.HasPrefix(rest, "workflow/"):
 		return s.workflowRead(site, rest, q)
 	case rest == "field", strings.HasPrefix(rest, "field/"):
 		return s.fieldRead(site, rest, q)
@@ -531,6 +536,8 @@ func (s *Server) write(site *Site, method, path string, q url.Values, body map[s
 		return s.projectAdmin(site, method, parts, q, body)
 	case "field":
 		return s.fieldWrite(site, method, parts, body)
+	case "workflows":
+		return s.workflowWrite(site, path, body)
 	}
 	s.checkText(body)
 	fields, _ := body["fields"].(map[string]any)

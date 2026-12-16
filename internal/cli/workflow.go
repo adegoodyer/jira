@@ -73,7 +73,9 @@ func (a *App) statusList(ctx context.Context, j *jsonFlags) error {
 }
 
 func (a *App) workflowCmd() *cobra.Command {
-	return group("workflow", "See workflows: their statuses and transitions", a.workflowListCmd(), a.workflowViewCmd(), a.statusListCmd())
+	cmd := group("workflow", "See workflows, and change them as files", a.workflowListCmd(), a.workflowViewCmd(), a.statusListCmd())
+	cmd.AddCommand(a.workflowFileCmds()...)
+	return cmd
 }
 
 func (a *App) workflowListCmd() *cobra.Command {

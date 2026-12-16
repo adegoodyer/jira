@@ -35,6 +35,8 @@
 | A download keeps only the attachment's name | the name comes from Jira, and could hold a path |
 | A clone copies each field in the form a new issue takes | Jira doesn't take back everything it gives, such as a team-managed project's restrictions |
 | `field create` takes plain types, such as select, and sets the searcher | Jira's type and searcher keys are long, and a field without a searcher can't be searched |
+| A workflow file has statuses by name and Jira's rules as they are | names are what people edit; rules are too varied to rewrite, and are kept whole |
+| `workflow apply` needs the file to be of the workflow's current version | applying over someone else's change would quietly undo it |
 | `sprint close` closes first, then moves unfinished issues | Jira's API leaves them in the closed sprint; moving them after, as Complete sprint does, keeps the sprint's report right |
 | You name the status you want, not the transition | and it never goes through others to get there, as that can notify people |
 | Risky changes ask first | `--yes` skips it, and scripts need it. Deleting a project or field means typing its name |
@@ -62,7 +64,7 @@
    - ✅ `field option list`, `add`, `rename`, `disable`, `enable`, `move`, `delete`; `field context list`, `create`, `edit`, `delete`
 4. **Workflows, screens and schemes**
    - ✅ `workflow list`, `view`, `statuses`
-   - workflows as files: `workflow export`, `validate`, `diff`, `apply`, `create`
+   - ✅ `workflow export`, `validate`, `diff`, `apply`, `create`
    - `screen list`, `view`, and their tabs and fields
    - `project schemes`, scheme lists, and switching a project's permission or workflow scheme
 5. **1.0**, once those are solid. Homebrew before it
