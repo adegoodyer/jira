@@ -34,6 +34,7 @@
 | Downloads ask Jira not to redirect | the redirect goes to another address; this way the login only goes where it's meant for |
 | A download keeps only the attachment's name | the name comes from Jira, and could hold a path |
 | A clone copies each field in the form a new issue takes | Jira doesn't take back everything it gives, such as a team-managed project's restrictions |
+| `field create` takes plain types, such as select, and sets the searcher | Jira's type and searcher keys are long, and a field without a searcher can't be searched |
 | `sprint close` closes first, then moves unfinished issues | Jira's API leaves them in the closed sprint; moving them after, as Complete sprint does, keeps the sprint's report right |
 | You name the status you want, not the transition | and it never goes through others to get there, as that can notify people |
 | Risky changes ask first | `--yes` skips it, and scripts need it. Deleting a project or field means typing its name |
@@ -57,6 +58,7 @@
    - ✅ `project list`, `view`
    - ✅ `version list`, `view`, `create`, `release`, `delete`; `component list`, `create`, `delete`
    - ✅ `project create`, `edit`, `delete`, `restore`
-   - `field list`, `view`, `create`, `edit`, `delete`, and options for select fields
+   - ✅ `field list`, `view`, `create`, `edit`, `delete`, `restore`
+   - options for select fields
 4. **Workflows, screens and schemes**
 5. **1.0**, once those are solid. Homebrew before it

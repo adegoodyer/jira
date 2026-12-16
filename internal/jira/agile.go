@@ -150,27 +150,10 @@ func (c *Client) move(ctx context.Context, scope, path string, keys []string) er
 	return nil
 }
 
-// agilePages reads every page of a list from Jira Software's API, which pages with
-// startAt and isLast.
+// agilePages reads every page of a list from Jira Software's API, which gives at
+// most 50 at a time.
 func agilePages[T any](ctx context.Context, c *Client, scope, path string, q url.Values, each func(T)) error {
-	q.Set("maxResults", "50")
-	for start := 0; ; {
-		q.Set("startAt", strconv.Itoa(start))
-		var page struct {
-			IsLast bool
-			Values []T
-		}
-		if err := c.get(ctx, scope, agile+path, q, &page); err != nil {
-			return err
-		}
-		for _, v := range page.Values {
-			each(v)
-		}
-		start += len(page.Values)
-		if page.IsLast || len(page.Values) == 0 {
-			return nil
-		}
-	}
+	return pages(ctx, c, scope, agile+path, q, 50, each)
 }
 
 // SprintChange is what to change about a sprint. nil leaves something as it is, and
