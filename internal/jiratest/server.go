@@ -104,6 +104,7 @@ type Site struct {
 	Trash []string
 	// Fields are the custom fields.
 	Fields []Field
+	seq    int
 }
 
 type Board struct {
@@ -123,7 +124,9 @@ type Sprint struct {
 // form Jira describes them, by ID.
 type Type struct {
 	ID, Name string
-	Subtask  bool
+	// Project is the key of the team-managed project the type belongs to, or "".
+	Project string
+	Subtask bool
 	// Level is 1 for an epic, 0 for most types, and -1 for a sub-task, which Subtask
 	// sets too.
 	Level  int
@@ -337,9 +340,13 @@ func (s *Server) api(site *Site, req *http.Request, body map[string]any, path st
 	case rest == "field", strings.HasPrefix(rest, "field/"):
 		return s.fieldRead(site, rest, q)
 	case rest == "issuetype":
-		var all []map[string]string
+		var all []map[string]any
 		for _, t := range site.Types {
-			all = append(all, map[string]string{"id": t.ID, "name": t.Name})
+			ty := map[string]any{"id": t.ID, "name": t.Name}
+			if t.Project != "" {
+				ty["scope"] = map[string]any{"type": "PROJECT", "project": map[string]string{"id": site.projectID(t.Project)}}
+			}
+			all = append(all, ty)
 		}
 		return http.StatusOK, encode(all)
 	case rest == "attachment/meta":

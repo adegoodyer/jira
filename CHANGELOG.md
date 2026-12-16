@@ -7,6 +7,7 @@
 - `jira version list`, `view`, `create`, `release` and `delete`, and `jira component list`, `create` and `delete`
 - `jira project create`, `edit`, `delete`, which moves it to the trash once you've typed its name, and `restore`
 - `jira field list`, `view`, with each context's projects, issue types and options, `create`, `edit`, `delete`, which moves it to the trash once you've typed its name, and `restore`
+- `jira field option list`, `add`, `rename`, `disable`, `enable`, `move` and `delete`, and `jira field context list`, `create`, `edit` and `delete`
 
 ### Fixed
 - when Jira refuses something with a 401 and says why, that's shown, not a suggestion that the token has expired

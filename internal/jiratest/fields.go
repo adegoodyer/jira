@@ -23,10 +23,42 @@ type Field struct {
 // FieldContext decides which projects and issue types a field is for; none of
 // either means all of them.
 type FieldContext struct {
-	ID, Name   string
-	Projects   []string // keys
-	IssueTypes []string // IDs
-	Options    []string // values
+	ID, Name, Description string
+	Projects              []string // keys
+	IssueTypes            []string // IDs
+	Options               []Option
+}
+
+// Option is one of a select field's choices. One with no ID gets one when it's first seen.
+type Option struct {
+	ID, Value string
+	Disabled  bool
+}
+
+// Options makes options with these values.
+func Options(values ...string) []Option {
+	var out []Option
+	for _, v := range values {
+		out = append(out, Option{Value: v})
+	}
+	return out
+}
+
+// next is a new ID, for something the fake makes.
+func (site *Site) next() string {
+	site.seq++
+	return strconv.Itoa(5000 + site.seq)
+}
+
+// numbered gives a field's options their IDs.
+func (site *Site) numbered(f *Field) {
+	for i := range f.Contexts {
+		for j := range f.Contexts[i].Options {
+			if f.Contexts[i].Options[j].ID == "" {
+				f.Contexts[i].Options[j].ID = site.next()
+			}
+		}
+	}
 }
 
 const customType = "com.atlassian.jira.plugin.system.customfieldtypes:"
@@ -104,7 +136,8 @@ func (s *Server) fieldRead(site *Site, rest string, q url.Values) (int, []byte) 
 	switch {
 	case len(parts) == 2:
 		for _, c := range f.Contexts {
-			all = append(all, map[string]any{"id": c.ID, "name": c.Name, "isGlobalContext": len(c.Projects) == 0, "isAnyIssueType": len(c.IssueTypes) == 0})
+			all = append(all, map[string]any{"id": c.ID, "name": c.Name, "description": c.Description,
+				"isGlobalContext": len(c.Projects) == 0, "isAnyIssueType": len(c.IssueTypes) == 0})
 		}
 	case parts[2] == "projectmapping":
 		for _, c := range f.Contexts {
@@ -132,8 +165,9 @@ func (s *Server) fieldRead(site *Site, rest string, q url.Values) (int, []byte) 
 		if i < 0 {
 			return http.StatusNotFound, encode(map[string]any{"errorMessages": []string{"The context was not found."}})
 		}
-		for n, o := range f.Contexts[i].Options {
-			all = append(all, map[string]any{"id": strconv.Itoa(5000 + n), "value": o, "disabled": false})
+		site.numbered(f)
+		for _, o := range f.Contexts[i].Options {
+			all = append(all, map[string]any{"id": o.ID, "value": o.Value, "disabled": o.Disabled})
 		}
 	default:
 		s.t.Errorf("unexpected request: GET %s", rest)
@@ -187,23 +221,205 @@ func (s *Server) fieldWrite(site *Site, method string, parts []string, body map[
 		f.Trashed = false
 		return http.StatusNoContent, nil
 	}
-	if len(parts) == 5 && parts[2] == "context" && parts[4] == "option" && method == http.MethodPost {
-		i := slices.IndexFunc(f.Contexts, func(c FieldContext) bool { return c.ID == parts[3] })
+	if len(parts) >= 3 && parts[2] == "context" {
+		return s.contextWrite(site, f, method, parts[3:], body)
+	}
+	s.t.Errorf("unexpected change: %s field/%s", method, strings.Join(parts[1:], "/"))
+	return http.StatusNotFound, nil
+}
+
+func notFound(what string) (int, []byte) {
+	return http.StatusNotFound, encode(map[string]any{"errorMessages": []string{"The " + what + " was not found."}, "errors": map[string]string{}})
+}
+
+func ids(v any) []string {
+	list, _ := v.([]any)
+	var out []string
+	for _, x := range list {
+		out = append(out, fmt.Sprint(x))
+	}
+	return out
+}
+
+// contextWrite makes, changes and deletes a field's contexts and their options, with
+// the rules Jira has: one global context, and a project in only one context.
+func (s *Server) contextWrite(site *Site, f *Field, method string, parts []string, body map[string]any) (int, []byte) {
+	site.numbered(f)
+	keyOf := func(id string) string {
+		i := slices.IndexFunc(site.Projects, func(k string) bool { return site.projectID(k) == id })
 		if i < 0 {
-			return http.StatusNotFound, encode(map[string]any{"errorMessages": []string{"The context was not found."}})
+			return ""
 		}
+		return site.Projects[i]
+	}
+	// Two contexts conflict when both cover a project for an issue type, where every
+	// project and every issue type count as values of their own, as Jira has it.
+	orAll := func(list []string) []string {
+		if len(list) == 0 {
+			return []string{""}
+		}
+		return list
+	}
+	conflict := func(skip string, projects, types []string) (int, []byte) {
+		ps, ts := orAll(projects), orAll(types)
+		for _, o := range f.Contexts {
+			if o.ID == skip {
+				continue
+			}
+			for _, p := range orAll(o.Projects) {
+				for _, t := range orAll(o.IssueTypes) {
+					if !slices.Contains(ps, p) || !slices.Contains(ts, t) {
+						continue
+					}
+					if p == "" && t == "" {
+						return badRequest("Conflict between context " + o.ID + " and new context: both cover all projects for all issue types.")
+					}
+					return badRequest("Conflict between context " + o.ID + " and new context: both cover projects [" + site.projectID(p) + "] for issue types [" + t + "].")
+				}
+			}
+		}
+		return 0, nil
+	}
+	types := func(list []string) (int, []byte) {
+		for _, t := range list {
+			if !slices.ContainsFunc(site.Types, func(x Type) bool { return x.ID == t && x.Project == "" }) {
+				return badRequest("The issue type " + t + " can't be used: it doesn't exist or belongs to a team-managed project.")
+			}
+		}
+		return 0, nil
+	}
+	if len(parts) == 0 && method == http.MethodPost {
+		c := FieldContext{ID: site.next(), Name: fmt.Sprint(body["name"]), IssueTypes: ids(body["issueTypeIds"])}
+		c.Description, _ = body["description"].(string)
+		for _, id := range ids(body["projectIds"]) {
+			key := keyOf(id)
+			if key == "" || strings.Contains(site.ProjectInfo[key], `"next-gen"`) {
+				return badRequest("These projects were not found: " + id + ".") // as Jira says of a team-managed one
+			}
+			c.Projects = append(c.Projects, key)
+		}
+		if code, b := types(c.IssueTypes); code != 0 {
+			return code, b
+		}
+		if code, b := conflict("", c.Projects, c.IssueTypes); code != 0 {
+			return code, b
+		}
+		f.Contexts = append(f.Contexts, c)
+		return http.StatusCreated, encode(map[string]string{"id": c.ID, "name": c.Name})
+	}
+	i := slices.IndexFunc(f.Contexts, func(c FieldContext) bool { return len(parts) > 0 && c.ID == parts[0] })
+	if i < 0 {
+		return notFound("context")
+	}
+	cx := &f.Contexts[i]
+	route := method + " " + strings.Join(parts[1:], "/")
+	if len(parts) == 3 && parts[1] == "option" && parts[2] != "move" {
+		route = method + " option/{id}"
+	}
+	switch route {
+	case "PUT ":
+		if v, ok := body["name"].(string); ok {
+			cx.Name = v
+		}
+		if v, ok := body["description"].(string); ok {
+			cx.Description = v
+		}
+		return http.StatusNoContent, nil
+	case "DELETE ":
+		f.Contexts = slices.Delete(f.Contexts, i, i+1)
+		return http.StatusNoContent, nil
+	case "PUT project", "POST project/remove":
+		for _, id := range ids(body["projectIds"]) {
+			key := keyOf(id)
+			switch {
+			case key == "":
+				return badRequest("These projects were not found: " + id + ".")
+			case method == http.MethodPut:
+				if code, b := conflict(cx.ID, []string{key}, cx.IssueTypes); code != 0 {
+					return code, b
+				}
+				if !slices.Contains(cx.Projects, key) {
+					cx.Projects = append(cx.Projects, key)
+				}
+			default:
+				cx.Projects = slices.DeleteFunc(cx.Projects, func(k string) bool { return k == key })
+			}
+		}
+		return http.StatusNoContent, nil
+	case "PUT issuetype", "POST issuetype/remove":
+		list := ids(body["issueTypeIds"])
+		if code, b := types(list); code != 0 {
+			return code, b
+		}
+		for _, t := range list {
+			cx.IssueTypes = slices.DeleteFunc(cx.IssueTypes, func(x string) bool { return x == t })
+			if method == http.MethodPut {
+				cx.IssueTypes = append(cx.IssueTypes, t)
+			}
+		}
+		return http.StatusNoContent, nil
+	case "POST option":
 		opts, _ := body["options"].([]any)
 		var added []any
 		for _, o := range opts {
 			v := fmt.Sprint(o.(map[string]any)["value"])
-			if slices.Contains(f.Contexts[i].Options, v) {
+			if slices.ContainsFunc(cx.Options, func(x Option) bool { return strings.EqualFold(x.Value, v) }) {
 				return badRequest("The option '" + v + "' already exists.")
 			}
-			f.Contexts[i].Options = append(f.Contexts[i].Options, v)
-			added = append(added, map[string]any{"id": strconv.Itoa(5000 + len(f.Contexts[i].Options) - 1), "value": v})
+			cx.Options = append(cx.Options, Option{ID: site.next(), Value: v})
+			added = append(added, map[string]any{"id": cx.Options[len(cx.Options)-1].ID, "value": v})
 		}
 		return http.StatusOK, encode(map[string]any{"options": added})
+	case "PUT option":
+		opts, _ := body["options"].([]any)
+		for _, o := range opts {
+			m := o.(map[string]any)
+			j := slices.IndexFunc(cx.Options, func(x Option) bool { return x.ID == fmt.Sprint(m["id"]) })
+			if j < 0 {
+				return notFound("option")
+			}
+			v := fmt.Sprint(m["value"])
+			if slices.ContainsFunc(cx.Options, func(x Option) bool { return x.ID != cx.Options[j].ID && strings.EqualFold(x.Value, v) }) {
+				return badRequest("The option '" + v + "' already exists.")
+			}
+			cx.Options[j].Value, cx.Options[j].Disabled = v, m["disabled"] == true
+		}
+		return http.StatusOK, nil
+	case "DELETE option/{id}":
+		j := slices.IndexFunc(cx.Options, func(x Option) bool { return x.ID == parts[2] })
+		if j < 0 {
+			return notFound("option")
+		}
+		cx.Options = slices.Delete(cx.Options, j, j+1)
+		return http.StatusNoContent, nil
+	case "PUT option/move":
+		moving := ids(body["customFieldOptionIds"])
+		var picked, rest []Option
+		for _, o := range cx.Options {
+			if slices.Contains(moving, o.ID) {
+				picked = append(picked, o)
+			} else {
+				rest = append(rest, o)
+			}
+		}
+		if len(picked) != len(moving) {
+			return notFound("option")
+		}
+		at := len(rest)
+		switch after, _ := body["after"].(string); {
+		case after != "":
+			if at = slices.IndexFunc(rest, func(o Option) bool { return o.ID == after }); at < 0 {
+				return badRequest("The option to move after isn't in the context.")
+			}
+			at++
+		case body["position"] == "First":
+			at = 0
+		case body["position"] != "Last":
+			return badRequest("position or after is needed")
+		}
+		cx.Options = slices.Concat(rest[:at], picked, rest[at:])
+		return http.StatusNoContent, nil
 	}
-	s.t.Errorf("unexpected change: %s field/%s", method, strings.Join(parts[1:], "/"))
+	s.t.Errorf("unexpected change: %s context %s", method, strings.Join(parts, "/"))
 	return http.StatusNotFound, nil
 }

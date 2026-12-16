@@ -12,6 +12,7 @@ import (
 
 // Project is what --json prints, so its field names have to stay the same between releases.
 type Project struct {
+	ID   string `json:"id"`
 	Key  string `json:"key"`
 	Name string `json:"name"`
 	Site string `json:"site"`
@@ -57,16 +58,16 @@ type Version struct {
 }
 
 type apiProject struct {
-	Key, Name, Style, ProjectTypeKey, Description string
-	Lead                                          *apiUser
-	Insight                                       *struct {
+	ID, Key, Name, Style, ProjectTypeKey, Description string
+	Lead                                              *apiUser
+	Insight                                           *struct {
 		TotalIssueCount     int
 		LastIssueUpdateTime apiTime
 	}
 }
 
 func (c *Client) project(in apiProject) Project {
-	out := Project{Key: in.Key, Name: in.Name, Site: c.Host, URL: c.BrowseURL(in.Key), Managed: managed(in.Style),
+	out := Project{ID: in.ID, Key: in.Key, Name: in.Name, Site: c.Host, URL: c.BrowseURL(in.Key), Managed: managed(in.Style),
 		Type: in.ProjectTypeKey, Description: strings.TrimSpace(in.Description)}
 	if in.Lead != nil {
 		u := in.Lead.user()
