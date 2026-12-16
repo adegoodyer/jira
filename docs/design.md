@@ -61,4 +61,8 @@
    - ✅ `field list`, `view`, `create`, `edit`, `delete`, `restore`
    - ✅ `field option list`, `add`, `rename`, `disable`, `enable`, `move`, `delete`; `field context list`, `create`, `edit`, `delete`
 4. **Workflows, screens and schemes**
+   - ✅ `workflow list`, `view`, `statuses`
+   - workflows as files: `workflow export`, `validate`, `diff`, `apply`, `create`
+   - `screen list`, `view`, and their tabs and fields
+   - `project schemes`, scheme lists, and switching a project's permission or workflow scheme
 5. **1.0**, once those are solid. Homebrew before it
