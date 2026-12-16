@@ -86,7 +86,7 @@ jira completion bash > ~/.local/share/bash-completion/completions/jira
    | `write:sprint:jira-software`      | making and changing sprints, and moving issues into them |
    | `write:board-scope:jira-software` | moving issues back to the backlog                        |
 
-   For versions, components and editing projects, also `manage:jira-project`; for creating and deleting projects, `manage:jira-configuration`.
+   For versions, components and editing projects, also `manage:jira-project`; for creating and deleting projects, and for fields, `manage:jira-configuration`.
 
 3. Log in with it:
 
