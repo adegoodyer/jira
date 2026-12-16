@@ -16,6 +16,8 @@ internal/
   config/            sites and defaults; tokens in the keyring
   gitrepo/           branch, and settings in the repository's git config
   term/              colour, tables, ages, cleaning text from Jira
+  workflowfile/      workflows as files people edit, and back into Jira's requests
+  textdiff/          the line diff workflow diff and apply show
   jiratest/          fake Jira for the tests
 ```
 
@@ -49,6 +51,8 @@ task install   # ~/go/bin/jira
 - **Asking for a field's options is a 400 when it has none**: `Contexts` takes that as no options
 - **A new custom field isn't found by JQL at first**, though its searcher is set (seen 2026-12-16, still after 3 minutes); don't test searching straight after `field create`
 - **Field contexts conflict on a project and issue type**: two contexts can't both cover the same project for the same issue type, where every project and every issue type count as values of their own. A team-managed project in a context is "not found", so `projectIDs` refuses it first
+- **A transition's `jira.i18n.title` property beats its name**: `workflowfile` drops it when a transition is renamed. A workflow update can't rename the workflow, and has to list every status it uses, new ones with a category and no ID
+- **A status a workflow update makes belongs to the whole site**, and stays when the workflow stops using it
 - **Only repeat a change after a 429**: after anything else it may have been made
 - **Don't lose what someone typed**: if text from the editor can't be used, `keep` saves it and says where
 - **An editor can return before the file is saved**, as `code` does. `waitOption` has the option each one needs; for others it asks

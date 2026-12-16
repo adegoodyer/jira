@@ -17,7 +17,7 @@ APP-42  Bug    In Progress  High      3h ago   Login times out on slow connectio
 APP-57  Story  To Do        Medium    2d ago   Remember the last project
 ```
 
-> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. Editing workflows, screens and schemes is on the [roadmap](docs/design.md#roadmap); `jira api` reaches them already.
+> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. Screens and schemes are on the [roadmap](docs/design.md#roadmap); `jira api` reaches them already.
 >
 > Not made by or connected with Atlassian. [jira-cli](https://github.com/ankitpokhrel/jira-cli) also installs a command called `jira`; if you have both, the first on your `PATH` wins.
 
@@ -321,9 +321,18 @@ jira field context edit Area Shop --add-project WEB
 jira workflow list
 jira workflow view "Bug flow"             # its statuses, the transitions between them, and who uses it
 jira workflow statuses -p ABC             # the statuses a project's issues can have
+
+jira workflow export "Bug flow" -o flow.yaml        # edit it, then:
+jira workflow diff flow.yaml              # what would change
+jira workflow validate flow.yaml          # what Jira thinks of it
+jira workflow apply flow.yaml             # shows the changes, asks, then makes them
+jira workflow create flow.yaml --name "Bug flow, with review"
 ```
 
 - these need `manage:jira-configuration`, as a Jira admin, apart from `workflow statuses`
+- the file has statuses by name, and transitions from `any`, `create` or a list of statuses; rules are Jira's own, as it gave them
+- a new status needs a category: `{name: Blocked, category: in-progress}`
+- a file has to be of the workflow as it is: if someone's changed it since the export, export it again
 
 ## Default Project
 ```sh
