@@ -18,7 +18,7 @@ Bug reports, ideas and pull requests are welcome.
 ## Pull requests
 - one change each, on a branch named `<type>/<description>`, such as `fix/comment-links`
 - commit subjects: one line saying what it does, such as `Add sprint list`
-- add a line under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md) for anything a user would notice
+- add a line under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md) for anything a user would notice, and show new commands in [the guide](docs/guide.md)
 - run `task check` before pushing
 
 ## Licence
