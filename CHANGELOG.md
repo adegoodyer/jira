@@ -2,11 +2,14 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-17
+
 ### Added
 - `--json` for `jira auth status` and `jira config list`
 - `jira workflow create` and `jira screen tab add` print the new workflow's or tab's ID, as the other create commands do
 
 ### Changed
+- **scripts may need changing**: the `--json` names, `screen tab delete` and `--body-file` below are breaking changes, made so names are consistent before 1.0 freezes them
 - the README is shorter: install, log in and a quick tour; everything else is in [the guide](https://github.com/adegoodyer/jira/blob/master/docs/guide.md), which comes in the release archives too
 - in `--json`, board and sprint IDs, and a sprint's `board`, are strings, as every other ID is
 - in `--json`, a project's and a component's number of issues is `issueCount`, not `issues`, which is a list of issues elsewhere
