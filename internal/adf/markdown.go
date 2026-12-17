@@ -9,14 +9,14 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/yuin/goldmark"
-	"github.com/yuin/goldmark/ast"
-	"github.com/yuin/goldmark/extension"
-	east "github.com/yuin/goldmark/extension/ast"
-	gtext "github.com/yuin/goldmark/text"
+	"github.com/yuin/goldmark/v2/ast"
+	"github.com/yuin/goldmark/v2/extension"
+	east "github.com/yuin/goldmark/v2/extension/ast"
+	gparser "github.com/yuin/goldmark/v2/parser"
+	gtext "github.com/yuin/goldmark/v2/text"
 )
 
-var parser = goldmark.New(goldmark.WithExtensions(extension.GFM)).Parser()
+var parser = gparser.New(gparser.WithExtensions(extension.NewGFMParser()))
 
 // FromMarkdown converts Markdown to a document. Something Jira has no place for, such
 // as a table inside a list, is an error rather than a change nobody asked for.
@@ -39,7 +39,7 @@ func document(content []json.RawMessage) (json.RawMessage, error) {
 func parseBlocks(md string) ([]json.RawMessage, error) {
 	src := []byte(strings.ReplaceAll(md, "\r\n", "\n"))
 	b := &builder{src: src}
-	nodes := b.blocks(parser.Parse(gtext.NewReader(src)), "")
+	nodes := b.blocks(parser.Parse(src), "")
 	if b.err != nil {
 		return nil, b.err
 	}
@@ -77,8 +77,8 @@ func (b *builder) blocks(parent ast.Node, in string) []node {
 	var out []node
 	for c := parent.FirstChild(); c != nil; c = c.NextSibling() {
 		switch c := c.(type) {
-		case *ast.Paragraph, *ast.TextBlock:
-			if p := b.inline(c, nil); len(p) > 0 {
+		case *ast.Paragraph:
+			if p := trimEnd(b.inline(c, nil)); len(p) > 0 {
 				out = append(out, node{Type: "paragraph", Content: p})
 			}
 		case *ast.Heading:
@@ -92,10 +92,9 @@ func (b *builder) blocks(parent ast.Node, in string) []node {
 				b.refuse("a line", in)
 			}
 			out = append(out, node{Type: "rule"})
-		case *ast.FencedCodeBlock:
-			out = append(out, b.code(c, string(c.Language(b.src))))
 		case *ast.CodeBlock:
-			out = append(out, b.code(c, ""))
+			language, _ := c.Language(b.src)
+			out = append(out, b.code(c.Value, language))
 		case *ast.HTMLBlock:
 			out = append(out, b.html(c)...)
 		case *ast.Blockquote:
@@ -124,21 +123,16 @@ func (b *builder) blocks(parent ast.Node, in string) []node {
 	return out
 }
 
-func (b *builder) lines(n ast.Node) string {
-	var s strings.Builder
-	for i := range n.Lines().Len() {
-		l := n.Lines().At(i)
-		s.Write(l.Value(b.src))
-	}
-	return strings.TrimSuffix(s.String(), "\n")
+func (b *builder) lines(l gtext.Lines) string {
+	return strings.TrimSuffix(l.Str(b.src), "\n")
 }
 
-func (b *builder) code(n ast.Node, language string) node {
+func (b *builder) code(l gtext.Lines, language string) node {
 	out := node{Type: "codeBlock"}
 	if language != "" {
 		out.Attrs = map[string]any{"language": language}
 	}
-	if s := b.lines(n); s != "" {
+	if s := b.lines(l); s != "" {
 		out.Content = []node{{Type: "text", Text: s}}
 	}
 	return out
@@ -146,10 +140,7 @@ func (b *builder) code(n ast.Node, language string) node {
 
 // html keeps the text of an HTML block as it was written.
 func (b *builder) html(n *ast.HTMLBlock) []node {
-	s := b.lines(n)
-	if n.HasClosure() {
-		s += "\n" + strings.TrimSuffix(string(n.ClosureLine.Value(b.src)), "\n")
-	}
+	s := b.lines(n.Value)
 	var p []node
 	for l := range strings.SplitSeq(strings.TrimSpace(s), "\n") {
 		if len(p) > 0 {
@@ -217,9 +208,8 @@ func (b *builder) tasks(l *ast.List) (node, bool) {
 	out := node{Type: "taskList", Attrs: map[string]any{"localId": b.id()}}
 	for c := l.FirstChild(); c != nil; c = c.NextSibling() {
 		first := c.FirstChild()
-		box := first.FirstChild().(*east.TaskCheckBox)
 		state := "TODO"
-		if box.IsChecked {
+		if status, _ := extension.TaskStatusOf(c); status == extension.TaskStatusCompleted {
 			state = "DONE"
 		}
 		item := node{Type: "taskItem", Attrs: map[string]any{"localId": b.id(), "state": state}, Content: b.inline(first, nil)}
@@ -235,10 +225,7 @@ func (b *builder) tasks(l *ast.List) (node, bool) {
 func onlyTasks(l *ast.List) bool {
 	for c := l.FirstChild(); c != nil; c = c.NextSibling() {
 		first := c.FirstChild()
-		if first == nil || first.FirstChild() == nil {
-			return false
-		}
-		if _, ok := first.FirstChild().(*east.TaskCheckBox); !ok {
+		if first == nil || !extension.IsTask(c) {
 			return false
 		}
 		if next := first.NextSibling(); next != nil {
@@ -253,16 +240,24 @@ func onlyTasks(l *ast.List) bool {
 
 func (b *builder) table(t *east.Table) node {
 	out := node{Type: "table"}
-	for r := t.FirstChild(); r != nil; r = r.NextSibling() {
-		kind := "tableCell"
-		if _, ok := r.(*east.TableHeader); ok {
-			kind = "tableHeader"
-		}
+	row := func(r ast.Node, kind string) {
 		row := node{Type: "tableRow"}
 		for c := r.FirstChild(); c != nil; c = c.NextSibling() {
 			row.Content = append(row.Content, node{Type: kind, Content: []node{{Type: "paragraph", Content: b.inline(c, nil)}}})
 		}
 		out.Content = append(out.Content, row)
+	}
+	for r := t.FirstChild(); r != nil; r = r.NextSibling() {
+		switch r := r.(type) {
+		case *east.TableHeader:
+			row(r, "tableHeader")
+		case *east.TableBody:
+			for body := r.FirstChild(); body != nil; body = body.NextSibling() {
+				row(body, "tableCell")
+			}
+		default:
+			row(r, "tableCell")
+		}
 	}
 	return out
 }
@@ -303,67 +298,41 @@ func (b *builder) inline(parent ast.Node, marks []mark) []node {
 			}
 		}
 	}
+	if box := b.checkbox(parent); box != "" {
+		add(box, marks)
+	}
 	for c := parent.FirstChild(); c != nil; c = c.NextSibling() {
 		switch c := c.(type) {
 		case *ast.Text:
-			add(unescape(string(c.Segment.Value(b.src))), marks)
+			add(unescape(c.Value.Str(b.src)), marks)
 			if c.SoftLineBreak() || c.HardLineBreak() {
 				out = append(out, node{Type: "hardBreak"})
 			}
-		case *ast.String:
-			add(string(c.Value), marks)
 		case *ast.CodeSpan:
-			var s strings.Builder
-			for t := c.FirstChild(); t != nil; t = t.NextSibling() {
-				switch t := t.(type) {
-				case *ast.Text:
-					s.Write(t.Segment.Value(b.src))
-				case *ast.String:
-					s.Write(t.Value)
-				}
-			}
-			add(s.String(), with(mark{Type: "code"}))
+			add(c.Value.Value(b.src), with(mark{Type: "code"}))
 		case *ast.Emphasis:
-			kind := "em"
-			if c.Level == 2 {
-				kind = "strong"
-			}
-			join(b.inline(c, with(mark{Type: kind})))
+			join(b.inline(c, with(mark{Type: "em"})))
+		case *ast.Strong:
+			join(b.inline(c, with(mark{Type: "strong"})))
 		case *east.Strikethrough:
 			join(b.inline(c, with(mark{Type: "strike"})))
 		case *ast.Link:
-			join(b.inline(c, with(link(unescape(string(c.Destination))))))
+			join(b.inline(c, with(link(unescape(c.Destination.Str(b.src))))))
 		case *ast.Image:
-			url := unescape(string(c.Destination))
-			if c.FirstChild() == nil {
-				add(url, with(link(url)))
+			url := unescape(c.Destination.Str(b.src))
+			if alt := b.inline(c, with(link(url))); len(alt) > 0 {
+				join(alt)
 			} else {
-				join(b.inline(c, with(link(url))))
+				add(url, with(link(url)))
 			}
 		case *ast.AutoLink:
-			url := unescape(string(c.URL(b.src)))
-			if c.AutoLinkType == ast.AutoLinkEmail && !strings.HasPrefix(strings.ToLower(url), "mailto:") {
-				url = "mailto:" + url
-			}
-			add(unescape(string(c.Label(b.src))), with(link(url)))
+			add(unescape(c.Label.Str(b.src)), with(link(unescape(c.Destination.Str(b.src)))))
 		case *ast.RawHTML:
-			var s strings.Builder
-			for i := range c.Segments.Len() {
-				seg := c.Segments.At(i)
-				s.Write(seg.Value(b.src))
-			}
-			if t := strings.ToLower(strings.ReplaceAll(s.String(), " ", "")); t == "<br>" || t == "<br/>" {
+			s := c.Value.Str(b.src)
+			if t := strings.ToLower(strings.ReplaceAll(s, " ", "")); t == "<br>" || t == "<br/>" {
 				out = append(out, node{Type: "hardBreak"})
 			} else {
-				add(s.String(), marks)
-			}
-		case *east.TaskCheckBox:
-			if len(out) > 0 || !inTask(c) {
-				box := "[ ] "
-				if c.IsChecked {
-					box = "[x] "
-				}
-				add(box, marks)
+				add(s, marks)
 			}
 		default:
 			b.refuse("a "+c.Kind().String(), "text")
@@ -372,10 +341,34 @@ func (b *builder) inline(parent ast.Node, marks []mark) []node {
 	return out
 }
 
-// inTask says whether a checkbox belongs to a list of tasks, and not one that only has some.
-func inTask(c ast.Node) bool {
-	l, ok := c.Parent().Parent().Parent().(*ast.List)
-	return ok && !l.IsOrdered() && onlyTasks(l)
+// trimEnd drops the spaces a paragraph ends with, which goldmark keeps when a table follows.
+func trimEnd(p []node) []node {
+	if n := len(p); n > 0 && p[n-1].Type == "text" && !slices.ContainsFunc(p[n-1].Marks, func(m mark) bool { return m.Type == "code" }) {
+		if p[n-1].Text = strings.TrimRight(p[n-1].Text, " \t"); p[n-1].Text == "" {
+			p = p[:n-1]
+		}
+	}
+	return p
+}
+
+// checkbox gives back the "[ ] " a task's text started with, for a task in a list that
+// isn't only tasks: goldmark keeps it on the item rather than in the text.
+func (b *builder) checkbox(block ast.Node) string {
+	item, ok := block.Parent().(*ast.ListItem)
+	if !ok || item.FirstChild() != block {
+		return ""
+	}
+	status, ok := extension.TaskStatusOf(item)
+	if !ok {
+		return ""
+	}
+	if l, ok := item.Parent().(*ast.List); ok && !l.IsOrdered() && onlyTasks(l) {
+		return ""
+	}
+	if status == extension.TaskStatusCompleted {
+		return "[x] "
+	}
+	return "[ ] "
 }
 
 func sameMarks(a, b []mark) bool {

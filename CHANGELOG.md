@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Markdown in descriptions and comments: `\\` just before a line break gives one backslash, not two, and a bare link with `*` in it is linked whole
+
 ## [1.0.0] - 2026-12-17
 
 ### Changed
