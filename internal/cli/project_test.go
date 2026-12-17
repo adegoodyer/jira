@@ -53,7 +53,7 @@ func TestProjectListOneSite(t *testing.T) {
 
 func TestProjectListJSON(t *testing.T) {
 	e := newEnv(t, described(acme())).login("acme")
-	r := e.ok("project", "list", "--jq", `[.[] | [.key, .managed, .issues, .lead.name, .url]]`)
+	r := e.ok("project", "list", "--jq", `[.[] | [.key, .managed, .issueCount, .lead.name, .url]]`)
 	if want := `[["APP","company",42,"Ada Lovelace","https://acme.atlassian.net/browse/APP"],["OPS","team",0,"Ada Lovelace","https://acme.atlassian.net/browse/OPS"]]`; strings.TrimSpace(r.out) != want {
 		t.Errorf("got  %s\nwant %s", r.out, want)
 	}
@@ -108,8 +108,8 @@ func TestProjectViewFindsTheProject(t *testing.T) {
 
 func TestProjectViewJSON(t *testing.T) {
 	e := newEnv(t, described(acme())).login("acme")
-	r := e.ok("project", "view", "APP", "--jq", `[.issueTypes[0].name, .issueTypes[0].hierarchyLevel, .components[0].lead.name, (.versions | map(.name)), .issues]`)
-	if want := `["Epic",1,"Bob Stone",["1.0","1.3","1.4","1.5"],42]`; strings.TrimSpace(r.out) != want {
+	r := e.ok("project", "view", "APP", "--jq", `[.issueTypes[0].name, .issueTypes[0].hierarchyLevel, .components[0].lead.name, (.versions | map(.name)), .issueCount, .versions[1].release]`)
+	if want := `["Epic",1,"Bob Stone",["1.0","1.3","1.4","1.5"],42,"2026-12-01"]`; strings.TrimSpace(r.out) != want {
 		t.Errorf("got  %s\nwant %s", r.out, want)
 	}
 }

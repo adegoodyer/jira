@@ -65,6 +65,9 @@
 4. **Workflows, screens and schemes**
    - ✅ `workflow list`, `view`, `statuses`
    - ✅ `workflow export`, `validate`, `diff`, `apply`, `create`
-   - ✅ `screen list`, `view`; `screen field add`, `remove`, `move`; `screen tab add`, `rename`, `move`, `remove`
+   - ✅ `screen list`, `view`; `screen field add`, `remove`, `move`; `screen tab add`, `rename`, `move`, `delete`
    - ✅ `project schemes`, `scheme list`, `scheme assign`
-5. **1.0**, once those are solid. Homebrew before it
+5. **1.0**, once those are solid
+   - review before 1.0: consistent `--json` names and commands, a user guide
+   - Homebrew
+   - 1.0

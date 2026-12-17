@@ -122,7 +122,13 @@ func (c *Client) UpdateWorkflows(ctx context.Context, payload map[string]any) er
 	return c.admin(ctx, http.MethodPost, "workflows/update", payload, nil)
 }
 
-// CreateWorkflows makes workflows.
-func (c *Client) CreateWorkflows(ctx context.Context, payload map[string]any) error {
-	return c.admin(ctx, http.MethodPost, "workflows/create", payload, nil)
+// CreateWorkflows makes workflows, and returns their IDs.
+func (c *Client) CreateWorkflows(ctx context.Context, payload map[string]any) ([]string, error) {
+	var out struct{ Workflows []struct{ ID string } }
+	err := c.admin(ctx, http.MethodPost, "workflows/create", payload, &out)
+	var ids []string
+	for _, w := range out.Workflows {
+		ids = append(ids, w.ID)
+	}
+	return ids, err
 }

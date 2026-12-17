@@ -38,7 +38,7 @@ func TestBoardListJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.out), &got); err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]any{"id": 3.0, "name": "OPS board", "type": "simple", "project": "OPS", "site": "acme.atlassian.net",
+	want := map[string]any{"id": "3", "name": "OPS board", "type": "simple", "project": "OPS", "site": "acme.atlassian.net",
 		"url": "https://acme.atlassian.net/secure/RapidBoard.jspa?rapidView=3"}
 	if len(got) != 1 || !jsonEqual(got[0], want) {
 		t.Errorf("got %v", got)
@@ -96,7 +96,7 @@ func TestBoardViewWeb(t *testing.T) {
 func TestBoardViewJSON(t *testing.T) {
 	e := newEnv(t, acme()).login("acme")
 	r := e.ok("board", "view", "1", "--jq", "[.name, (.sprints | map(.id))]")
-	if strings.TrimSpace(r.out) != `["APP board",[2,3,4]]` {
+	if strings.TrimSpace(r.out) != `["APP board",["2","3","4"]]` {
 		t.Errorf("got %s", r.out)
 	}
 }

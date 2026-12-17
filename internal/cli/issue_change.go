@@ -427,7 +427,7 @@ your editor if you don't give any text.
 ` + whichIssue,
 		Example: `  jira issue comment ABC-123 "Deployed to **staging**"
   jira issue comment "Ready for review"
-  git log -5 --oneline | jira issue comment ABC-123 --file -`,
+  git log -5 --oneline | jira issue comment ABC-123 --body-file -`,
 		Args: args(0, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return explain(a.issueComment(cmd.Context(), args, file))
@@ -436,17 +436,17 @@ your editor if you don't give any text.
 	cmd.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
 		return usagef("%v\nIf that's the start of your comment, put -- before it: jira issue comment -- \"- a list\"\nSee %s --help", err, cmd.CommandPath())
 	})
-	cmd.Flags().StringVarP(&file, "file", "F", "", "read the comment from a `file`, or - for standard input")
+	cmd.Flags().StringVarP(&file, "body-file", "F", "", "read the comment from a `file`, or - for standard input")
 	return cmd
 }
 
 func (a *App) issueComment(ctx context.Context, args []string, file string) error {
 	arg, text, hasText := splitArgs(args)
 	if hasText && file != "" {
-		return usagef("give the comment as text or with --file, not both")
+		return usagef("give the comment as text or with --body-file, not both")
 	}
 	if !hasText && file == "" && a.Prompt == nil {
-		return usagef("what's the comment? Give it as text, or with --file")
+		return usagef("what's the comment? Give it as text, or with --body-file")
 	}
 	_, c, key, err := a.open(ctx, arg)
 	if err != nil {

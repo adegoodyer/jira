@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/adegoodyer/jira/internal/jiratest"
@@ -133,4 +134,12 @@ func TestEnvironmentLogin(t *testing.T) {
 	e.ok("issue", "list")
 	has(t, e.jira.Last("search/jql").Path, "cloud-acme")
 	e.run("issue", "list", "--site", "globex").fails(t, exitUsage, "JIRA_SITE")
+}
+
+func TestAuthStatusJSON(t *testing.T) {
+	e := newEnv(t, acme(), globex()).login("acme", "globex")
+	r := e.ok("auth", "status", "--jq", "[.[] | [.site, .default, .name, .scopedToken, .projectCount, .fromEnvironment]]")
+	if want := `[["acme.atlassian.net",true,"Ada Lovelace",true,2,false],["globex.atlassian.net",false,"Ada Lovelace",true,1,false]]`; strings.TrimSpace(r.out) != want {
+		t.Errorf("got  %s\nwant %s", r.out, want)
+	}
 }

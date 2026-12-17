@@ -128,7 +128,7 @@ jira issue move ABC-123 "In Review"
 jira issue move Done --comment "Shipped in 1.4"     # the issue your git branch names
 jira issue assign ABC-123 me                        # or none, or a name
 jira issue comment ABC-123 "Deployed to **staging**"
-git log -5 --oneline | jira issue comment ABC-123 --file -
+git log -5 --oneline | jira issue comment ABC-123 --body-file -
 
 jira issue clone ABC-123 --subtasks                 # a copy, linked to it as Jira's Clone does
 jira issue delete ABC-123                           # asks first
@@ -343,7 +343,7 @@ jira screen view "ABC: Scrum Bug Screen"  # its tabs and fields, and the screen 
 jira screen field add "ABC: Scrum Bug Screen" Risk --tab Details
 jira screen field move "ABC: Scrum Bug Screen" Risk --after Priority
 jira screen field remove "ABC: Scrum Bug Screen" Environment
-jira screen tab add "ABC: Scrum Bug Screen" Estimates     # rename, move --to and remove too
+jira screen tab add "ABC: Scrum Bug Screen" Estimates     # rename, move --to and delete too
 ```
 
 - these need `manage:jira-project`

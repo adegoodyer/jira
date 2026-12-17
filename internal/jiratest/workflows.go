@@ -27,6 +27,9 @@ type Workflow struct {
 	Version               int
 	// Raw is the workflow in full, once it's been changed; the rest is as it was.
 	Raw map[string]any
+	// FreshRuleIDs gives its rules new IDs on every read, as Jira does for its own
+	// read-only workflows.
+	FreshRuleIDs bool
 	// Project is the key of the team-managed project it belongs to, or "".
 	Project     string
 	Statuses    []string
@@ -162,8 +165,13 @@ func (site *Site) raw(w *Workflow) map[string]any {
 		tr := map[string]any{"id": t.ID, "name": t.Name, "type": t.Type, "toStatusReference": t.To, "links": links,
 			"properties": map[string]any{}, "actions": []any{}, "validators": []any{}, "triggers": []any{}}
 		if t.Type == "GLOBAL" {
+			rule := "00000000-0000-4000-8000-0000000000" + fmt.Sprintf("%02s", t.ID)
+			if w.FreshRuleIDs {
+				site.seq++
+				rule = fmt.Sprintf("00000000-0000-4000-8000-%012d", site.seq)
+			}
 			tr["properties"] = map[string]any{"jira.i18n.title": "preset." + strings.ToLower(t.Name)}
-			tr["actions"] = []any{map[string]any{"id": "r-" + t.ID, "ruleKey": "system:update-field", "parameters": map[string]any{"field": "resolution"}}}
+			tr["actions"] = []any{map[string]any{"id": rule, "ruleKey": "system:update-field", "parameters": map[string]any{"field": "resolution"}}}
 		}
 		transitions = append(transitions, tr)
 	}

@@ -18,7 +18,7 @@ type Screen struct {
 	Project string      `json:"project"`
 	Tabs    []ScreenTab `json:"tabs,omitempty"`
 	// UsedIn names the screen schemes that use it, and for what, when asked for.
-	UsedIn []ScreenUse `json:"usedIn,omitempty"`
+	UsedIn []ScreenUse `json:"usedBy,omitempty"`
 }
 
 type ScreenTab struct {

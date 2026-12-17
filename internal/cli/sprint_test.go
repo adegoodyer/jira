@@ -98,7 +98,7 @@ func TestSprintViewNoneActive(t *testing.T) {
 func TestSprintViewJSON(t *testing.T) {
 	e := newEnv(t, sprintIssues(acme())).login("acme")
 	r := e.ok("sprint", "view", "2", "--jq", "[.id, .name, .state, .goal, .start, .board, (.issues | map(.key))]")
-	if want := `[2,"APP Sprint 2","active","Ship login","2026-12-07T09:00:00Z",1,["APP-1","APP-2","APP-3"]]`; strings.TrimSpace(r.out) != want {
+	if want := `["2","APP Sprint 2","active","Ship login","2026-12-07T09:00:00Z","1",["APP-1","APP-2","APP-3"]]`; strings.TrimSpace(r.out) != want {
 		t.Errorf("got  %s\nwant %s", r.out, want)
 	}
 }

@@ -14,14 +14,17 @@ type Progress struct {
 	Done       int `json:"done"`
 }
 
+// apiVersion is a version as Jira names its fields, which Version doesn't.
 type apiVersion struct {
-	Version
-	Self                      string
-	IssuesStatusForFixVersion *struct{ Unmapped, ToDo, InProgress, Done int }
+	ID, Name, Description       string
+	Released, Archived, Overdue bool
+	StartDate, ReleaseDate      *string
+	IssuesStatusForFixVersion   *struct{ Unmapped, ToDo, InProgress, Done int }
 }
 
 func (in apiVersion) version() Version {
-	v := in.Version
+	v := Version{ID: in.ID, Name: in.Name, Description: in.Description, Released: in.Released, Archived: in.Archived,
+		Overdue: in.Overdue, StartDate: in.StartDate, ReleaseDate: in.ReleaseDate}
 	if s := in.IssuesStatusForFixVersion; s != nil {
 		v.Progress = &Progress{ToDo: s.ToDo + s.Unmapped, InProgress: s.InProgress, Done: s.Done}
 	}
