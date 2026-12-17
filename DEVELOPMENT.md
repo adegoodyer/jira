@@ -64,7 +64,7 @@ task install   # ~/go/bin/jira
 - **Clean text from Jira** (`term.Clean`, `term.Line`) before printing it
 - **`--json` names don't change** between releases; adding is fine
 - **Messages go to standard error**, results to standard output
-- every user-visible change gets a line under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md)
+- every user-visible change gets a line under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md), and new commands a place in [the guide](docs/guide.md); the README keeps install, log in and a short tour
 
 ## Releasing
 1. rename `[Unreleased]` in the changelog to the version, such as `## [0.1.0] - 2026-12-31`, and start a new one above it

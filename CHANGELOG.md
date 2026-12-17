@@ -7,6 +7,7 @@
 - `jira workflow create` and `jira screen tab add` print the new workflow's or tab's ID, as the other create commands do
 
 ### Changed
+- the README is shorter: install, log in and a quick tour; everything else is in [the guide](https://github.com/adegoodyer/jira/blob/master/docs/guide.md), which comes in the release archives too
 - in `--json`, board and sprint IDs, and a sprint's `board`, are strings, as every other ID is
 - in `--json`, a project's and a component's number of issues is `issueCount`, not `issues`, which is a list of issues elsewhere
 - in `--json`, a version's dates are `start` and `release`, not `startDate` and `releaseDate`, and a screen's schemes are `usedBy`, not `usedIn`
