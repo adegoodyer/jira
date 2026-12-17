@@ -62,7 +62,7 @@ task install   # ~/go/bin/jira
 - **Quote what goes into a branch command** (`runBranchCommand`): the name can come from a template with any characters in it
 - **Ask Jira what fields there are** (`CreateFields`, `EditFields`): a team-managed project may have no priority, and a company-managed one no story points
 - **Clean text from Jira** (`term.Clean`, `term.Line`) before printing it
-- **`--json` names don't change** between releases; adding is fine
+- **1.x keeps what scripts use**: commands, flags, `--json` names, the columns of piped output and exit codes don't change or go; adding is fine. Anything else waits for a 2.0
 - **Messages go to standard error**, results to standard output
 - every user-visible change gets a line under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md), and new commands a place in [the guide](docs/guide.md); the README keeps install, log in and a short tour
 

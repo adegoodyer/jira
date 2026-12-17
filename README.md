@@ -17,7 +17,7 @@ APP-42  Bug    In Progress  High      3h ago   Login times out on slow connectio
 APP-57  Story  To Do        Medium    2d ago   Remember the last project
 ```
 
-> Pre-1.0, so details may still change between minor releases. Jira Cloud only, not Data Center. What's next is on the [roadmap](docs/design.md#roadmap); `jira api` reaches the rest of Jira's API already.
+> Jira Cloud only, not Data Center. Commands, flags, `--json` names, the columns of piped output and exit codes keep working in every 1.x release; new ones may be added. `jira api` reaches the rest of Jira's API.
 >
 > Not made by or connected with Atlassian. [jira-cli](https://github.com/ankitpokhrel/jira-cli) also installs a command called `jira`; if you have both, the first on your `PATH` wins.
 

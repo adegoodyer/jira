@@ -39,6 +39,7 @@
 | `workflow apply` needs the file to be of the workflow's current version | applying over someone else's change would quietly undo it |
 | `sprint close` closes first, then moves unfinished issues | Jira's API leaves them in the closed sprint; moving them after, as Complete sprint does, keeps the sprint's report right |
 | You name the status you want, not the transition | and it never goes through others to get there, as that can notify people |
+| No Homebrew | installs are `go install`, a release archive, or a checkout |
 | Risky changes ask first | `--yes` skips it, and scripts need it. Deleting a project or field means typing its name |
 | Workflows are edited as files | export, diff, validate, apply: there's too much in one for flags |
 
@@ -67,7 +68,6 @@
    - ✅ `workflow export`, `validate`, `diff`, `apply`, `create`
    - ✅ `screen list`, `view`; `screen field add`, `remove`, `move`; `screen tab add`, `rename`, `move`, `delete`
    - ✅ `project schemes`, `scheme list`, `scheme assign`
-5. **1.0**, once those are solid
-   - review before 1.0: consistent `--json` names and commands, a user guide
-   - Homebrew
-   - 1.0
+5. **1.0**
+   - ✅ a review: consistent `--json` names and commands, and a user guide
+   - ✅ 1.0: what scripts use keeps working in every 1.x release

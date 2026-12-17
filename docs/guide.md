@@ -307,7 +307,8 @@ jira issue list --json
 jira issue list --jq '.[] | select(.priority == "High") | .key'
 ```
 
-- `--json` has readable names (`"Story Points": 5`, not `customfield_10021`), and they stay the same between releases
+- `--json` has readable names (`"Story Points": 5`, not `customfield_10021`)
+- in every 1.x release, `--json` names, the columns of piped output, commands, flags and exit codes keep working; new ones may be added
 - piped output is tab-separated with no heading: key, type, status, priority, assignee, updated, summary
 - `jira api` makes any request to [Jira's REST API](https://developer.atlassian.com/cloud/jira/platform/rest/v3/), for anything the commands don't cover:
 

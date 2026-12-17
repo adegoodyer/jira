@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-17
+
+### Changed
+- 1.0: commands, flags, `--json` names, the columns of piped output and exit codes keep working in every 1.x release; new ones may be added. Nothing else changed since 0.5.0
+
 ## [0.5.0] - 2026-12-17
 
 ### Added

@@ -1,7 +1,7 @@
 # Security policy
 
 ## Supported versions
-- only the latest release gets security fixes
+- only the latest 1.x release gets security fixes; within 1.x, moving to it never breaks a script
 
 ## Reporting a vulnerability
 - report it privately through [GitHub security advisories](https://github.com/adegoodyer/jira/security/advisories/new), not as a public issue
