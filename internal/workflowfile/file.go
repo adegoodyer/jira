@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 
 	"github.com/adegoodyer/jira/internal/jira"
 )
@@ -163,12 +163,13 @@ func Export(w *jira.RawWorkflow, statuses []jira.RawStatus, project string) ([]b
 	}
 	var b bytes.Buffer
 	b.WriteString(header)
-	enc := yaml.NewEncoder(&b)
-	enc.SetIndent(2)
-	if err := enc.Encode(f); err != nil {
+	// v3's layout, with no line wrapping, so a file exported before keeps diffing clean.
+	out, err := yaml.Dump(f, yaml.WithV3Defaults(), yaml.WithIndent(2), yaml.WithLineWidth(-1))
+	if err != nil {
 		return nil, err
 	}
-	return b.Bytes(), enc.Close()
+	b.Write(out)
+	return b.Bytes(), nil
 }
 
 // Parse reads a file, and checks what can be checked without Jira.

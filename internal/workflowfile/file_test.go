@@ -10,7 +10,7 @@ import (
 
 // shop is a workflow as Jira gives it: a create, a transition from any status with
 // Jira's own title, and one from two statuses.
-const shop = `{"id":"wf-1","name":"Shop flow","description":"How the shop works","version":{"id":"v-1","versionNumber":4},
+const shop = `{"id":"wf-1","name":"Shop flow","description":"How the shop works, which is a description long enough that a YAML writer might wrap it over lines","version":{"id":"v-1","versionNumber":4},
 "scope":{"type":"GLOBAL"},"startPointLayout":{"x":1,"y":2},
 "statuses":[{"statusReference":"1","layout":{"x":10,"y":20},"properties":{}},{"statusReference":"3","properties":{"k":"v"}},{"statusReference":"6"}],
 "transitions":[
@@ -46,7 +46,8 @@ func exported(t *testing.T) string {
 
 func TestExport(t *testing.T) {
 	out := exported(t)
-	for _, want := range []string{"# A Jira workflow", "workflow: Shop flow\nid: wf-1\nversion: 4\n", "statuses:\n  - To Do\n  - In Progress\n  - Done\n",
+	for _, want := range []string{"# A Jira workflow", "workflow: Shop flow\nid: wf-1\nversion: 4\n",
+		"description: How the shop works, which is a description long enough that a YAML writer might wrap it over lines\n", "statuses:\n  - To Do\n  - In Progress\n  - Done\n",
 		"name: Create\n    from: create\n    to: To Do\n", "from: any\n", "from:\n      - To Do\n      - Done\n", "ruleKey: system:update-field"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
