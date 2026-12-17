@@ -16,30 +16,60 @@ func (a *App) configCmd() *cobra.Command {
 	return group("config", "Set the project and site to use by default", a.configListCmd(), a.configSetCmd(), a.configUnsetCmd())
 }
 
+// setting is what --json prints for one, so its field names have to stay the same
+// between releases.
+type setting struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+	// From is repository or global.
+	From string `json:"from"`
+}
+
 func (a *App) configListCmd() *cobra.Command {
-	return &cobra.Command{
+	var j jsonFlags
+	cmd := &cobra.Command{
 		Use:   "list",
 		Short: "Show the settings, and where each comes from",
-		Args:  args(0, 0),
+		Long: `Show the settings, and where each comes from: this git repository, or global. A
+repository's beats the global one.
+
+The output is tab-separated: name, value, where from.`,
+		Args: args(0, 0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := j.check(); err != nil {
+				return err
+			}
 			cfg, err := a.config()
 			if err != nil {
 				return err
 			}
+			all := []setting{}
 			for _, name := range settings {
 				if v := a.repo().Get(cmd.Context(), name); v != "" {
-					a.printf("%s\t%s\tthis repository\n", name, v)
+					all = append(all, setting{name, v, "repository"})
 				}
 				if v := *globalSetting(cfg, name); v != "" {
-					a.printf("%s\t%s\tglobal\n", name, v)
+					all = append(all, setting{name, v, "global"})
 				}
 			}
 			for _, name := range slices.Sorted(maps.Keys(cfg.Fields)) {
-				a.printf("field.%s\t%s\tglobal\n", name, cfg.Fields[name])
+				all = append(all, setting{"field." + name, cfg.Fields[name], "global"})
+			}
+			if j.on() {
+				return a.printJSON(cmd.Context(), &j, all)
+			}
+			for _, s := range all {
+				from := s.From
+				if from == "repository" {
+					from = "this repository"
+				}
+				a.printf("%s\t%s\t%s\n", s.Name, s.Value, from)
 			}
 			return nil
 		},
 	}
+	j.add(cmd)
+	return cmd
 }
 
 func (a *App) configSetCmd() *cobra.Command {
@@ -131,7 +161,7 @@ separated by commas, to use whichever a project has.`,
 func (a *App) configUnsetCmd() *cobra.Command {
 	var global bool
 	cmd := &cobra.Command{
-		Use:   "unset {project | site | field.<name>}",
+		Use:   "unset {project | site | board | branch | branch-command | field.<name>}",
 		Short: "Remove a setting",
 		Args:  args(1, 1),
 		RunE: func(cmd *cobra.Command, args []string) error {

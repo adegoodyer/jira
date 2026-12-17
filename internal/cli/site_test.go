@@ -1,6 +1,9 @@
 package cli
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func searched(e *env) string { return e.jira.Last("search/jql").Path }
 
@@ -77,4 +80,13 @@ func TestUsageErrors(t *testing.T) {
 	has(t, e.ok("--version").out, "test")
 	has(t, e.ok("issue").out, "list", "view")
 	has(t, e.ok().out, "auth", "config", "issue")
+}
+
+func TestConfigListJSON(t *testing.T) {
+	e := newEnv(t, acme()).login("acme").branch("main")
+	e.ok("config", "set", "project", "APP")
+	r := e.ok("config", "list", "--jq", "[.[] | [.name, .value, .from]]")
+	if want := `[["project","APP","repository"],["site","acme.atlassian.net","global"]]`; strings.TrimSpace(r.out) != want {
+		t.Errorf("got  %s\nwant %s", r.out, want)
+	}
 }

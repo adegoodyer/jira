@@ -100,9 +100,30 @@ func TestWorkflowCreate(t *testing.T) {
 	file := e.export("Shop flow")
 	e.file("f.yaml", file)
 	e.run("workflow", "create", "f.yaml").fails(t, exitError, "A workflow with this name already exists")
-	has(t, e.ok("workflow", "create", "f.yaml", "--name", "Shop copy").err, "Created workflow Shop copy")
+	r := e.ok("workflow", "create", "f.yaml", "--name", "Shop copy")
+	has(t, r.err, "Created workflow Shop copy")
+	if r.out != "w-new-3\n" {
+		t.Errorf("printed %q", r.out)
+	}
 	b, _ := json.Marshal(site.Saved[len(site.Saved)-1])
 	has(t, string(b), `"name":"Shop copy"`, `"scope":{"type":"GLOBAL"}`)
 	hasNot(t, string(b), `"version"`)
 	has(t, e.ok("workflow", "list").out, "Shop copy")
+}
+
+// Jira gives its own read-only workflows' rules new IDs on every read; that's no change.
+func TestWorkflowDiffIgnoresJirasRuleIDs(t *testing.T) {
+	site := flowing(acme())
+	site.Workflows[0].FreshRuleIDs = true
+	e := newEnv(t, site).login("acme")
+	file := e.export("Shop flow")
+	if file == e.export("Shop flow") {
+		t.Fatal("the fake didn't give new rule IDs")
+	}
+	e.file("f.yaml", file)
+	has(t, e.ok("workflow", "diff", "f.yaml").err, "No changes")
+	e.file("f.yaml", strings.Replace(file, "name: Start\n", "name: Begin\n", 1))
+	r := e.ok("workflow", "diff", "f.yaml")
+	has(t, r.out, "name: Begin")
+	hasNot(t, r.out, "00000000-")
 }

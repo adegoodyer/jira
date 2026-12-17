@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Added
+- `--json` for `jira auth status` and `jira config list`
+- `jira workflow create` and `jira screen tab add` print the new workflow's or tab's ID, as the other create commands do
+
+### Changed
+- in `--json`, board and sprint IDs, and a sprint's `board`, are strings, as every other ID is
+- in `--json`, a project's and a component's number of issues is `issueCount`, not `issues`, which is a list of issues elsewhere
+- in `--json`, a version's dates are `start` and `release`, not `startDate` and `releaseDate`, and a screen's schemes are `usedBy`, not `usedIn`
+- `jira screen tab remove` is now `jira screen tab delete`, as it deletes the tab; remove means taking something off
+- `jira issue comment --file` is now `--body-file`, still `-F`
+
+### Fixed
+- `jira workflow diff` and `apply` no longer see changes in a file of one of Jira's own workflows, whose rules Jira gives new IDs on every read
+
 ## [0.4.0] - 2026-12-16
 
 ### Added

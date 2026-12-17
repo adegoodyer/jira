@@ -20,7 +20,7 @@ const (
 
 // Board is what --json prints, so its field names have to stay the same between releases.
 type Board struct {
-	ID   int    `json:"id"`
+	ID   int    `json:"id,string"` // a string like every other ID, though Jira's is a number
 	Name string `json:"name"`
 	// Type is scrum, kanban, or simple for a team-managed project's board.
 	Type    string `json:"type"`
@@ -31,7 +31,7 @@ type Board struct {
 
 // Sprint is what --json prints, so its field names have to stay the same between releases.
 type Sprint struct {
-	ID   int    `json:"id"`
+	ID   int    `json:"id,string"`
 	Name string `json:"name"`
 	// State is future, active or closed.
 	State     string     `json:"state"`
@@ -40,7 +40,7 @@ type Sprint struct {
 	End       *time.Time `json:"end"`
 	Completed *time.Time `json:"completed"`
 	// Board is the one the sprint was made on.
-	Board int    `json:"board"`
+	Board int    `json:"board,string"`
 	Site  string `json:"site"`
 }
 

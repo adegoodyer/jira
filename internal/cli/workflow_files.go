@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -237,13 +238,19 @@ workflow it was exported from, or as a new one when it has no id.`,
 	}
 }
 
+// jiraIDs are the IDs Jira makes for workflows and rules. Jira gives its own
+// read-only workflows' rules new ones on every read, so they're left out when
+// comparing: apply keeps the file's anyway.
+var jiraIDs = regexp.MustCompile(`(?m)^(\s*(- )?id: )[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
 // changes is how a file differs from its workflow as it is now.
 func (a *App) changes(ctx context.Context, p *plan) (string, error) {
 	now, err := exportWorkflow(ctx, p.c, *p.current)
 	if err != nil {
 		return "", err
 	}
-	return textdiff.Lines(string(now), p.text, 3), nil
+	placeholder := "${1}<made by Jira>"
+	return textdiff.Lines(jiraIDs.ReplaceAllString(string(now), placeholder), jiraIDs.ReplaceAllString(p.text, placeholder), 3), nil
 }
 
 func (a *App) workflowDiffCmd() *cobra.Command {
@@ -335,7 +342,7 @@ func (a *App) workflowCreateCmd() *cobra.Command {
 	var name string
 	cmd := &cobra.Command{
 		Use:   "create <file>",
-		Short: "Make a new workflow from a file",
+		Short: "Make a new workflow from a file, and print its ID",
 		Long: `Make a new workflow from a file, such as one exported and changed. --name gives it
 a name of its own, as a workflow's name has to be new; project: in the file makes
 it a team-managed project's own. It isn't used until a scheme or project uses it.`,
@@ -351,10 +358,14 @@ it a team-managed project's own. It isn't used until a scheme or project uses it
 			if err := a.problems(ctx, p); err != nil {
 				return explain(err)
 			}
-			if err := p.c.CreateWorkflows(ctx, p.payload); err != nil {
+			ids, err := p.c.CreateWorkflows(ctx, p.payload)
+			if err != nil {
 				return explain(err)
 			}
 			a.done("Created workflow %s", p.file.Workflow)
+			for _, id := range ids {
+				a.printf("%s\n", id)
+			}
 			return nil
 		},
 	}

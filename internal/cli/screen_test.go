@@ -55,7 +55,7 @@ func TestScreenView(t *testing.T) {
 	has(t, e.ok("screen", "view", "OPS screen").out, "Used in  nothing\nProject  OPS, team-managed")
 	e.run("screen", "view", "Nope").fails(t, exitError, `there's no screen "Nope" on acme.atlassian.net`)
 	e.app.OutTTY = false
-	r = e.ok("screen", "view", "Bug Screen", "--jq", "[.usedIn[0].for, (.tabs | map([.name, (.fields | map(.id))]))]")
+	r = e.ok("screen", "view", "Bug Screen", "--jq", "[.usedBy[0].for, (.tabs | map([.name, (.fields | map(.id))]))]")
 	if strings.TrimSpace(r.out) != `["edit",[["Details",["summary","priority"]],["More",["customfield_10038"]]]]` {
 		t.Errorf("got %s", r.out)
 	}
@@ -100,7 +100,11 @@ func TestScreenFieldRemoveAndMove(t *testing.T) {
 func TestScreenTabs(t *testing.T) {
 	site := screened()
 	e := newEnv(t, site).login("acme")
-	has(t, e.ok("screen", "tab", "add", "Bug Screen", "Extra").err, "Added tab Extra to Bug Screen")
+	r := e.ok("screen", "tab", "add", "Bug Screen", "Extra")
+	has(t, r.err, "Added tab Extra to Bug Screen")
+	if r.out != site.Screens[1].Tabs[2].ID+"\n" {
+		t.Errorf("printed %q", r.out)
+	}
 	e.run("screen", "tab", "add", "Bug Screen", "extra").fails(t, exitError, "already exists")
 	has(t, e.ok("screen", "tab", "rename", "Bug Screen", "More", "Estimates").err, "Renamed More to Estimates on Bug Screen")
 	e.ok("screen", "tab", "move", "Bug Screen", "Estimates", "--to", "1")
@@ -112,10 +116,10 @@ func TestScreenTabs(t *testing.T) {
 		t.Errorf("tabs %v", names)
 	}
 	e.run("screen", "tab", "move", "Bug Screen", "Extra", "--to", "4").fails(t, exitUsage, "--to is 1 to 3")
-	e.run("screen", "tab", "remove", "Bug Screen", "Estimates").fails(t, exitUsage, "--yes")
+	e.run("screen", "tab", "delete", "Bug Screen", "Estimates").fails(t, exitUsage, "--yes")
 	e.tty("y")
-	e.ok("screen", "tab", "remove", "Bug Screen", "Estimates")
-	has(t, e.asked[0], "Remove tab Estimates from Bug Screen, and its 1 field with it?")
+	e.ok("screen", "tab", "delete", "Bug Screen", "Estimates")
+	has(t, e.asked[0], "Delete tab Estimates from Bug Screen, and take its 1 field off the screen?")
 	if len(site.Screens[1].Tabs) != 2 {
 		t.Errorf("tabs %v", site.Screens[1].Tabs)
 	}

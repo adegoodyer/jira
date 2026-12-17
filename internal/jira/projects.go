@@ -23,7 +23,7 @@ type Project struct {
 	Type        string     `json:"type"`
 	Lead        *User      `json:"lead"`
 	Description string     `json:"description"`
-	Issues      int        `json:"issues"`
+	Issues      int        `json:"issueCount"`
 	LastUpdate  *time.Time `json:"lastUpdate"`
 }
 
@@ -41,7 +41,7 @@ type Component struct {
 	Description string `json:"description"`
 	Lead        *User  `json:"lead"`
 	// Issues is how many issues it's on, where Jira says.
-	Issues int `json:"issues"`
+	Issues int `json:"issueCount"`
 }
 
 type Version struct {
@@ -50,8 +50,8 @@ type Version struct {
 	Description string  `json:"description"`
 	Released    bool    `json:"released"`
 	Archived    bool    `json:"archived"`
-	StartDate   *string `json:"startDate"`
-	ReleaseDate *string `json:"releaseDate"`
+	StartDate   *string `json:"start"`
+	ReleaseDate *string `json:"release"`
 	Overdue     bool    `json:"overdue"`
 	// Progress is how far along its issues are, where Jira says.
 	Progress *Progress `json:"progress,omitempty"`
@@ -141,13 +141,15 @@ func (c *Client) Project(ctx context.Context, key string) (*ProjectDetail, error
 			ID, Name, Description string
 			Lead                  *apiUser
 		}
-		Versions []Version
+		Versions []apiVersion
 	}
 	if err := c.get(ctx, "read:jira-work", "project/"+url.PathEscape(key), url.Values{"expand": {"issueTypes"}}, &in); err != nil {
 		return nil, err
 	}
-	d := &ProjectDetail{Project: found[0], IssueTypes: append([]IssueType{}, in.IssueTypes...), Components: []Component{},
-		Versions: append([]Version{}, in.Versions...)}
+	d := &ProjectDetail{Project: found[0], IssueTypes: append([]IssueType{}, in.IssueTypes...), Components: []Component{}, Versions: []Version{}}
+	for _, v := range in.Versions {
+		d.Versions = append(d.Versions, v.version())
+	}
 	// Epics, then standard types, then sub-tasks: the order they nest in.
 	slices.SortStableFunc(d.IssueTypes, func(a, b IssueType) int { return b.Level - a.Level })
 	for _, in := range in.Components {

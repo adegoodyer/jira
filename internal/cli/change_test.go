@@ -340,11 +340,11 @@ func TestComment(t *testing.T) {
 	}
 	has(t, r.err, "Commented on APP-1")
 	has(t, e.sent("POST", "/issue/APP-1/comment"), `"text":"staging"`)
-	if r := e.runIn("from a pipe", "issue", "comment", "APP-1", "--file", "-"); r.code != 0 {
+	if r := e.runIn("from a pipe", "issue", "comment", "APP-1", "--body-file", "-"); r.code != 0 {
 		t.Fatal(r.err)
 	}
 	has(t, e.sent("POST", "/comment"), "from a pipe")
-	e.run("issue", "comment", "APP-1").fails(t, exitUsage, "--file")
+	e.run("issue", "comment", "APP-1").fails(t, exitUsage, "--body-file")
 	e.run("issue", "comment", "APP-1", " ").fails(t, exitUsage, "empty")
 	e.edit = func(string) string { return "from the editor" }
 	e.tty().ok("issue", "comment", "APP-1")

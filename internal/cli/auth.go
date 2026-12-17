@@ -129,32 +129,50 @@ func (a *App) login(ctx context.Context, email string, withToken bool) error {
 	return nil
 }
 
+// loginStatus is what --json prints for a login, so its field names have to stay
+// the same between releases.
+type loginStatus struct {
+	Site         string `json:"site"`
+	Default      bool   `json:"default"`
+	Name         string `json:"name"`
+	Email        string `json:"email"`
+	ScopedToken  bool   `json:"scopedToken"`
+	ProjectCount int    `json:"projectCount"`
+	// FromEnvironment is true for the login JIRA_TOKEN gives.
+	FromEnvironment bool `json:"fromEnvironment"`
+	// Error is why the login doesn't work, or "" when it does.
+	Error string `json:"error,omitempty"`
+}
+
 func (a *App) authStatusCmd() *cobra.Command {
-	return &cobra.Command{
+	var j jsonFlags
+	cmd := &cobra.Command{
 		Use:   "status",
 		Short: "Show the sites you're logged in to, and check that the logins work",
 		Args:  args(0, 0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := j.check(); err != nil {
+				return err
+			}
 			ctx := cmd.Context()
 			s, err := a.session(ctx)
 			if err != nil {
 				return explain(err)
 			}
-			st := a.style()
+			var logins []loginStatus
 			if s.env != nil {
 				me, err := s.env.Myself(ctx)
 				if err != nil {
 					return explain(err)
 				}
-				a.printf("%s %s\n  %s (%s), from JIRA_TOKEN\n", st.Green("✓"), st.Bold(s.env.Host), me.Name, s.env.Email)
-				return nil
+				logins = append(logins, loginStatus{Site: s.env.Host, Name: me.Name, Email: s.env.Email, ScopedToken: s.env.Gateway, FromEnvironment: true})
 			}
 			failed := false
 			for _, site := range s.cfg.Sites {
-				title := st.Bold(site.Host)
-				if site.Host == s.cfg.DefaultSite {
-					title += " (default)"
+				if s.env != nil {
+					break
 				}
+				l := loginStatus{Site: site.Host, Default: site.Host == s.cfg.DefaultSite, Email: site.Email, ScopedToken: site.Gateway}
 				c, err := s.client(site)
 				if err == nil {
 					var me jira.User
@@ -168,23 +186,52 @@ func (a *App) authStatusCmd() *cobra.Command {
 				}
 				if err != nil {
 					failed = true
-					a.printf("%s %s\n  %s\n", st.Red("✗"), title, strings.ReplaceAll(explain(err).Error(), "\n", "\n  "))
-					continue
+					l.Error = explain(err).Error()
 				}
-				kind := "token with scopes"
-				if !site.Gateway {
-					kind = "token without scopes"
-				}
-				a.printf("%s %s\n  %s (%s)\n  %s, %s\n", st.Green("✓"), title, site.Name, site.Email, plural(len(site.Projects), "project"), kind)
+				l.Name, l.ProjectCount = site.Name, len(site.Projects)
+				logins = append(logins, l)
 			}
-			if err := s.cfg.Save(); err != nil {
-				return err
+			if s.env == nil {
+				if err := s.cfg.Save(); err != nil {
+					return err
+				}
+			}
+			if j.on() {
+				if err := a.printJSON(ctx, &j, logins); err != nil {
+					return err
+				}
+			} else {
+				a.printLogins(logins)
 			}
 			if failed {
 				return authf("not every login works")
 			}
 			return nil
 		},
+	}
+	j.add(cmd)
+	return cmd
+}
+
+func (a *App) printLogins(logins []loginStatus) {
+	st := a.style()
+	for _, l := range logins {
+		title := st.Bold(l.Site)
+		if l.Default {
+			title += " (default)"
+		}
+		switch {
+		case l.FromEnvironment:
+			a.printf("%s %s\n  %s (%s), from JIRA_TOKEN\n", st.Green("✓"), title, l.Name, l.Email)
+		case l.Error != "":
+			a.printf("%s %s\n  %s\n", st.Red("✗"), title, strings.ReplaceAll(l.Error, "\n", "\n  "))
+		default:
+			kind := "token with scopes"
+			if !l.ScopedToken {
+				kind = "token without scopes"
+			}
+			a.printf("%s %s\n  %s (%s)\n  %s, %s\n", st.Green("✓"), title, l.Name, l.Email, plural(l.ProjectCount, "project"), kind)
+		}
 	}
 }
 

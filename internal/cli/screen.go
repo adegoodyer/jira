@@ -13,7 +13,7 @@ import (
 
 func (a *App) screenCmd() *cobra.Command {
 	field := group("field", "Add, remove and move a screen's fields", a.screenFieldAddCmd(), a.screenFieldRemoveCmd(), a.screenFieldMoveCmd())
-	tab := group("tab", "Add, rename, move and remove a screen's tabs", a.screenTabAddCmd(), a.screenTabRenameCmd(), a.screenTabMoveCmd(), a.screenTabRemoveCmd())
+	tab := group("tab", "Add, rename, move and delete a screen's tabs", a.screenTabAddCmd(), a.screenTabRenameCmd(), a.screenTabMoveCmd(), a.screenTabDeleteCmd())
 	return group("screen", "See and arrange screens: the fields an issue shows, on tabs", a.screenListCmd(), a.screenViewCmd(), field, tab)
 }
 
@@ -330,7 +330,7 @@ func (a *App) screenFieldMoveCmd() *cobra.Command {
 func (a *App) screenTabAddCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:     "add <screen> <name>",
-		Short:   "Add a tab to a screen, at the end",
+		Short:   "Add a tab to a screen, at the end, and print its ID",
 		Example: `  jira screen tab add "ABC: Scrum Bug Screen" Estimates`,
 		Args:    args(2, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -338,13 +338,15 @@ func (a *App) screenTabAddCmd() *cobra.Command {
 				return usagef("a tab needs a name")
 			}
 			c, s, err := a.onScreen(cmd.Context(), args[0])
+			id := ""
 			if err == nil {
-				_, err = c.AddScreenTab(cmd.Context(), s.ID, args[1])
+				id, err = c.AddScreenTab(cmd.Context(), s.ID, args[1])
 			}
 			if err != nil {
 				return explain(err)
 			}
 			a.done("Added tab %s to %s", term.Line(args[1]), s.Name)
+			a.printf("%s\n", id)
 			return nil
 		},
 	}
@@ -407,13 +409,13 @@ func (a *App) screenTabMoveCmd() *cobra.Command {
 	return cmd
 }
 
-func (a *App) screenTabRemoveCmd() *cobra.Command {
+func (a *App) screenTabDeleteCmd() *cobra.Command {
 	var yes bool
 	cmd := &cobra.Command{
-		Use:     "remove <screen> <tab>",
-		Short:   "Remove a tab from a screen, with its fields",
-		Long:    `Remove a tab from a screen, and the fields on it from the screen. It asks first.`,
-		Example: `  jira screen tab remove "ABC: Scrum Bug Screen" Extra`,
+		Use:     "delete <screen> <tab>",
+		Short:   "Delete one of a screen's tabs, taking its fields off the screen",
+		Long:    `Delete one of a screen's tabs, and take the fields on it off the screen. It asks first.`,
+		Example: `  jira screen tab delete "ABC: Scrum Bug Screen" Extra`,
 		Args:    args(2, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c, s, err := a.onScreen(cmd.Context(), args[0])
@@ -424,17 +426,17 @@ func (a *App) screenTabRemoveCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			question := fmt.Sprintf("Remove tab %s from %s?", t.Name, s.Name)
+			question := fmt.Sprintf("Delete tab %s from %s?", t.Name, s.Name)
 			if n := len(t.Fields); n > 0 {
-				question = fmt.Sprintf("Remove tab %s from %s, and its %s with it?", t.Name, s.Name, plural(n, "field"))
+				question = fmt.Sprintf("Delete tab %s from %s, and take its %s off the screen?", t.Name, s.Name, plural(n, "field"))
 			}
-			if err := a.confirm(yes, "Removing a tab", question); err != nil {
+			if err := a.confirm(yes, "Deleting a tab", question); err != nil {
 				return err
 			}
 			if err := c.RemoveScreenTab(cmd.Context(), s.ID, t.ID); err != nil {
 				return explain(err)
 			}
-			a.done("Removed tab %s from %s", t.Name, s.Name)
+			a.done("Deleted tab %s from %s", t.Name, s.Name)
 			return nil
 		},
 	}
