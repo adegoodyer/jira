@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/cli/browser v1.3.0
-	github.com/itchyny/gojq v0.12.20
+	github.com/itchyny/gojq v0.12.21
 	github.com/mattn/go-runewidth v0.0.33
 	github.com/spf13/cobra v1.10.2
 	github.com/yuin/goldmark/v2 v2.2.0
