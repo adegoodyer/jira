@@ -1,6 +1,10 @@
 # Design
 
 - [What It Is](#what-it-is)
+- [Data Model](#data-model)
+  - [What It Stores](#what-it-stores)
+  - [What It Reads From Jira](#what-it-reads-from-jira)
+  - [The Workflow File](#the-workflow-file)
 - [Decisions](#decisions)
 - [Decision Records](#decision-records)
 - [Roadmap](#roadmap)
@@ -8,6 +12,64 @@
 ## What It Is
 - a full Jira Cloud client for people at a terminal: quick, readable, scriptable, open source
 - Jira only. Nothing is shared with other tools but text, such as a branch name
+
+## Data Model
+The tool keeps the sites you're logged in to and your settings. Issues, projects and everything else stay in Jira and are read for each command. The one thing kept from Jira is each site's list of project keys, which is how an issue key picks its site.
+
+### What It Stores
+The two files are in `~/.config/jira` (`$XDG_CONFIG_HOME/jira` when that's set or the folder in `JIRA_CONFIG_DIR`) and only your user can read them. Each is replaced in one step, so another terminal never reads half of one:
+
+| Where | Holds |
+| --- | --- |
+| `config.yaml` | the global settings and `sites`. A key it doesn't know is an error |
+| system keyring | each site's API token, under the service `jira:<host>` and the site's `email` |
+| `credentials.yaml` | site host to token, only for sites whose token couldn't go in the keyring |
+| a repository's git config | `jira.project`, `jira.site`, `jira.board`, `jira.branch` and `jira.branch-command`, which beat the global settings inside that repository |
+
+The global settings in `config.yaml` are:
+
+| Key | Meaning |
+| --- | --- |
+| `default_site`, `default_project`, `default_board` | what's used when nothing else says: a site's host, a project key and a board's ID |
+| `branch`, `branch_command` | the template for branch names and the command that makes the branch |
+| `fields` | your short names for fields. Each is one field name or several separated by commas, to use whichever a project has |
+
+Each entry in `sites` has these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `host` | identifies the site, such as `example.atlassian.net` |
+| `cloud_id` | Atlassian's ID for the site |
+| `gateway` | true for a token with scopes, which only works through `api.atlassian.com` |
+| `email`, `name` | who you're logged in as |
+| `projects` | the keys of the site's projects. When a key isn't in any site's list, every list is read again before saying that it doesn't exist |
+
+`JIRA_TOKEN`, with `JIRA_SITE` and `JIRA_EMAIL`, is used instead of the saved logins and is never saved.
+
+### What It Reads From Jira
+These are the main objects behind the commands. Their types are in `internal/jira` and the fields `--json` gives are a promise to scripts for all of 1.x ([ADR 0015](adr/0015-stable-interface-from-1-0.md)):
+
+| Object | Identified by | Belongs to |
+| --- | --- | --- |
+| project | key | a site |
+| issue | key, such as `ABC-123` | a project. It can have a parent, such as the epic a story is in or the story a sub-task is part of |
+| comment, attachment | ID | an issue |
+| version, component | ID or name within the project | a project |
+| board | ID | usually a project |
+| sprint | ID, name, `active` or `next` | the board it was made on. An issue is in one open sprint at most |
+| field | ID, shown and set by name | a site, with contexts that say which projects and types it's for |
+| status | ID, used by name | a site or one team-managed project. Its category is always `todo`, `in-progress` or `done` |
+| workflow, screen, scheme | ID or name | a site or one team-managed project |
+
+### The Workflow File
+`workflow export` writes a workflow to a YAML file for you to edit and `workflow apply` reads it back. The tool keeps no copy of its own:
+
+| Key | Meaning |
+| --- | --- |
+| `workflow`, `id`, `version` | which workflow it is and the version it was exported from. `apply` refuses a file from an older version |
+| `project`, `description` | the team-managed project it belongs to, if any, with its description |
+| `statuses` | by name. A new one has a `category` too |
+| `transitions` | `name`, `from` (`any`, `create` or statuses), `to` and Jira's screen, conditions, validators, actions, triggers and properties as they are |
 
 ## Decisions
 This table gives the short reason for each decision. The ones that weighed a real alternative or changed something later have a full record in [Decision Records](#decision-records).
