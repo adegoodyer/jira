@@ -2,6 +2,7 @@
 
 - [What It Is](#what-it-is)
 - [Decisions](#decisions)
+- [Decision Records](#decision-records)
 - [Roadmap](#roadmap)
 
 ## What It Is
@@ -9,6 +10,8 @@
 - Jira only. Nothing is shared with other tools but text, such as a branch name
 
 ## Decisions
+This table gives the short reason for each decision. The ones that weighed a real alternative or changed something later have a full record in [Decision Records](#decision-records).
+
 | Decision | Why |
 | --- | --- |
 | Jira Cloud only | Data Center has different logins, API and text format |
@@ -42,6 +45,15 @@
 | No Homebrew | installs are `go install`, a release archive, or a checkout |
 | Risky changes ask first | `--yes` skips it, and scripts need it. Deleting a project or field means typing its name |
 | Workflows are edited as files | export, diff, validate, apply: there's too much in one for flags |
+
+## Decision Records
+The longer reasoning is in [docs/adr](adr/README.md), one file per decision, written on 2026-12-23 from this table, the changelog and the git history:
+
+- [Jira Cloud only](adr/0001-jira-cloud-only.md) and [API tokens, not OAuth](adr/0002-api-tokens-not-oauth.md)
+- [the issue key picks the site](adr/0003-issue-key-picks-the-site.md), [plain output](adr/0004-plain-output-no-full-screen.md) and [`--json` format](adr/0005-own-json-format.md)
+- [Markdown and kept blocks](adr/0006-markdown-in-and-out-keeping-unchanged-blocks.md), [fields by name](adr/0007-fields-by-name-checked-against-the-issue.md), [status by name](adr/0008-name-the-status-never-walk-transitions.md) and [`start` checks first](adr/0009-start-checks-everything-first.md)
+- [sprint issues from a search](adr/0010-sprint-issues-from-a-search.md), [`sprint close`](adr/0011-sprint-close-moves-issues-after-closing.md) and [epics by level](adr/0012-epics-by-hierarchy-level.md)
+- [risky changes ask first](adr/0013-risky-changes-ask-first.md), [workflows as files](adr/0014-workflows-edited-as-files.md) and [the 1.x promise](adr/0015-stable-interface-from-1-0.md)
 
 ## Roadmap
 1. **Issues**

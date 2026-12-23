@@ -21,7 +21,7 @@ internal/
   jiratest/          fake Jira for the tests
 ```
 
-- what's planned and why: [docs/design.md](docs/design.md)
+- what's planned and why: [docs/design.md](docs/design.md) and the reasoning behind each decision in [docs/adr](docs/adr/README.md)
 - API reference: [platform](https://developer.atlassian.com/cloud/jira/platform/rest/v3/) and [software](https://developer.atlassian.com/cloud/jira/software/rest/) (boards, sprints). Each endpoint lists its scopes; the software pages are long, and [its OpenAPI file](https://dac-static.atlassian.com/cloud/jira/software/swagger.v3.json) has them all
 
 ## Tasks
@@ -64,6 +64,7 @@ task install   # ~/go/bin/jira
 - **Clean text from Jira** (`term.Clean`, `term.Line`) before printing it
 - **1.x keeps what scripts use**: commands, flags, `--json` names, the columns of piped output and exit codes don't change or go; adding is fine. Anything else waits for a 2.0
 - **Messages go to standard error**, results to standard output
+- a decision with a real alternative gets a record in [docs/adr](docs/adr/README.md), numbered next and added to its index, in the same change as the code
 - every user-visible change gets a line under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md), and new commands a place in [the guide](docs/guide.md); the README keeps install, log in and a short tour
 
 ## Releasing
